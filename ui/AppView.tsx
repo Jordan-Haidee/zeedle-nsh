@@ -14,6 +14,7 @@ import {
   token,
   type InputRef,
   type ListRef,
+  type PressEvent,
   type ViewRef,
 } from "nsh";
 import { Checkbox as NshCheckbox, Input, TitleBar } from "nsh/base";
@@ -387,6 +388,12 @@ function AppWindow() {
     }
     page.set(target);
     contentPaneRef?.focus();
+  }
+
+  // Match Slint: a double click on the player panel opens the lyrics page,
+  // and a double click on the lyrics page returns to the gallery.
+  function navigateOnDoubleClick(event: PressEvent | undefined, target: Page) {
+    if (event?.clickCount === 2) navigateToPage(target);
   }
 
   const shortcuts = {
@@ -905,10 +912,12 @@ function AppWindow() {
     return (
       <View
         testID="screen-2"
+        onPress={(event) => navigateOnDoubleClick(event, 0)}
         onLayout={(event) => panelHeight.set(event.bounds.size.height)}
         class="flex-1 min-h-0 flex-row"
       >
         <View
+          testID="lyrics-artwork"
           onLayout={(event) => artworkColumnWidth.set(event.bounds.size.width)}
           class="items-center justify-center gap-1 px-4"
           style={{ width: lyrics().length ? "30%" : "100%" }}
@@ -1192,7 +1201,11 @@ function AppWindow() {
           />
         </View>
         <View class="h-17 flex-row items-center">
-          <View class="w-[35%] flex-row items-center gap-0.75" onPress={() => navigateToPage(2)}>
+          <View
+            testID="player-song-info"
+            class="w-[35%] flex-row items-center gap-0.75"
+            onPress={(event) => navigateOnDoubleClick(event, 2)}
+          >
             <View class="w-[20%] items-center justify-center">
               <View class="size-10 overflow-hidden rounded">
                 <Image src={art()} class="size-10" />
@@ -1277,7 +1290,11 @@ function AppWindow() {
               />
             </View>
           </View>
-          <View class="w-[25%] items-center justify-center">
+          <View
+            testID="player-time"
+            class="w-[25%] items-center justify-center"
+            onPress={(event) => navigateOnDoubleClick(event, 2)}
+          >
             <Text style={textStyle(14, textColor())}>
               {timeLabel(position())} / {timeLabel(duration())}
             </Text>

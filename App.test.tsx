@@ -287,6 +287,94 @@ test("song rows start playback only on double click", async () => {
   expect(app.texts()).toContain("万疆 - 李玉刚");
 });
 
+test("double clicking the player song info jumps to the lyrics page", async () => {
+  const app = await openApp({
+    width: 900,
+    height: 510,
+    platform: "windows",
+    colorScheme: "dark",
+    storage: {
+      "zeedle.music-directory": musicDirectory,
+      "zeedle.light-theme": "false",
+      "zeedle.show-spectrum": "false",
+    },
+  });
+
+  await app.waitFor("id:player-song-info");
+  await app.press("id:player-song-info");
+  await app.wait(600);
+  expect(app.shows("id:screen-2")).toBe(false);
+
+  await app.press("id:player-song-info");
+  await app.press("id:player-song-info");
+  await app.waitFor("id:screen-2");
+});
+
+test("double clicking the player time jumps to the lyrics page", async () => {
+  const app = await openApp({
+    width: 900,
+    height: 510,
+    platform: "windows",
+    colorScheme: "dark",
+    storage: {
+      "zeedle.music-directory": musicDirectory,
+      "zeedle.light-theme": "false",
+      "zeedle.show-spectrum": "false",
+    },
+  });
+
+  await app.waitFor("id:player-time");
+  await app.press("id:player-time");
+  await app.press("id:player-time");
+  await app.waitFor("id:screen-2");
+});
+
+test("double clicking the lyrics background returns to the gallery", async () => {
+  const app = await openApp({
+    width: 900,
+    height: 510,
+    platform: "windows",
+    colorScheme: "dark",
+    storage: {
+      "zeedle.music-directory": musicDirectory,
+      "zeedle.light-theme": "false",
+      "zeedle.show-spectrum": "false",
+    },
+  });
+
+  await app.press("id:nav-2");
+  await app.waitFor("id:screen-2");
+  await app.waitFor("id:lyrics-artwork");
+  await app.press("id:lyrics-artwork");
+  await app.press("id:lyrics-artwork");
+  await app.waitFor("id:screen-0");
+});
+
+test("double clicking a lyric line keeps the lyrics page open", async () => {
+  const app = await openApp({
+    width: 900,
+    height: 510,
+    platform: "windows",
+    colorScheme: "dark",
+    storage: {
+      "zeedle.music-directory": musicDirectory,
+      "zeedle.light-theme": "false",
+      "zeedle.show-spectrum": "false",
+    },
+  });
+
+  await app.waitFor("text:Love Story");
+  await app.press("text:Love Story");
+  await app.press("text:Love Story");
+  await app.waitFor("text:Love Story - Taylor Swift");
+  await app.press("id:nav-2");
+  await app.waitFor("text:We were both young when I first saw you");
+  await app.press("text:We were both young when I first saw you");
+  await app.press("text:We were both young when I first saw you");
+  await app.wait(100);
+  expect(app.shows("id:screen-2")).toBe(true);
+});
+
 test("pressing a lyric seeks the playing song", async () => {
   const app = await openApp({
     width: 900,
