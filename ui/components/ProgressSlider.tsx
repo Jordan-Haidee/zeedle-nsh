@@ -11,6 +11,17 @@ type ProgressSliderProps = {
   onChangeEnd: (position: number) => void;
 };
 
+function ProgressThumbTime(props: { position: Signal<number> }) {
+  return (
+    <Text
+      testID="progress-thumb-time"
+      class="absolute -left-3.5 -top-7 w-12 whitespace-nowrap rounded-md bg-popover px-1.5 py-0.5 text-center text-xs text-popover-foreground opacity-0 shadow-sm group-data-dragging:opacity-100 group-focus-visible:opacity-100"
+    >
+      {timeLabel(props.position())}
+    </Text>
+  );
+}
+
 export function ProgressSlider(props: ProgressSliderProps) {
   return (
     <Slider
@@ -26,14 +37,7 @@ export function ProgressSlider(props: ProgressSliderProps) {
       indicatorClass="h-1 bg-track"
       rangeClass="h-0.75 bg-primary"
       thumbClass="size-5 rounded-full border-[3px] border-track-thumb-border bg-primary"
-      renderThumb={() => (
-        <Text
-          testID="progress-thumb-time"
-          class="absolute -top-7 rounded-md bg-popover px-1.5 py-0.5 text-xs text-popover-foreground opacity-0 shadow-sm group-data-dragging:opacity-100 group-focus-visible:opacity-100"
-        >
-          {timeLabel(props.position())}
-        </Text>
-      )}
+      renderThumb={() => <ProgressThumbTime position={props.position} />}
     />
   );
 }
