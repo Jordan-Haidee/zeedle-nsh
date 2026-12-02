@@ -48,7 +48,7 @@ Zeedle 使用 NSH 0.6.1 和 Rust 构建原生音频后端。Bun 用于运行 Typ
 3. [NSH CLI](https://nsh.dev/docs/installation/)，使用本仓库 CI 固定的版本：
 
    ```powershell
-   $env:NSH_VERSION = 'v0.6.1'
+   $env:NSH_VERSION = 'v0.8.0'
    irm https://nsh.dev/install.ps1 | iex
    ```
 
@@ -64,7 +64,7 @@ Zeedle 使用 NSH 0.6.1 和 Rust 构建原生音频后端。Bun 用于运行 Typ
 安装 Git、通过 [rustup](https://www.rust-lang.org/tools/install) 安装 stable Rust，以及 [Bun](https://bun.com/docs/installation)。然后通过官方安装脚本安装本仓库所用的 NSH 版本：
 
 ```sh
-export NSH_VERSION=v0.6.1
+export NSH_VERSION=v0.8.0
 curl -fsSL https://nsh.dev/install.sh | sh
 ```
 

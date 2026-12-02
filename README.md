@@ -48,7 +48,7 @@ Use Windows 10 version 1809 or later. Install:
 3. The [NSH CLI](https://nsh.dev/docs/installation/), pinned to the version used by this repository's CI:
 
    ```powershell
-   $env:NSH_VERSION = 'v0.6.1'
+   $env:NSH_VERSION = 'v0.8.0'
    irm https://nsh.dev/install.ps1 | iex
    ```
 
@@ -64,7 +64,7 @@ Use Windows 10 version 1809 or later. Install:
 Install Git, stable Rust via [rustup](https://www.rust-lang.org/tools/install), and [Bun](https://bun.com/docs/installation). Install the repository's NSH version with the official installer:
 
 ```sh
-export NSH_VERSION=v0.6.1
+export NSH_VERSION=v0.8.0
 curl -fsSL https://nsh.dev/install.sh | sh
 ```
 
