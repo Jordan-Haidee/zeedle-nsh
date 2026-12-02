@@ -537,6 +537,8 @@ test("dragging the progress slider seeks when the drag ends", async () => {
   const progressBefore = app.texts().find((text) => text.includes(" / 04:29"));
   await app.dragAndHold("label:Playback progress", { x: 150, y: 0 });
   await app.wait(100);
+  await app.waitFor("id:progress-thumb-time");
+  expect(app.shows("id:progress-thumb-time")).toBe(true);
   const during = (JSON.parse(Music.state()) as { position: number }).position;
   const progressDuring = app.texts().find((text) => text.includes(" / 04:29"));
   expect(progressDuring !== progressBefore).toBe(true);

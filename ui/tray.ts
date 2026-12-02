@@ -1,9 +1,10 @@
 import type { TrayOptions, WindowRef } from "nsh/desktop";
+import type { TranslationKey } from "nsh/i18n";
 
 export function createTrayOptions(
   window: Pick<WindowRef, "show" | "focus">,
   rescanSongs: () => void,
-  translate: (key: string) => string,
+  translate: (key: TranslationKey) => string,
 ): TrayOptions {
   const showWindow = () => {
     window.show();

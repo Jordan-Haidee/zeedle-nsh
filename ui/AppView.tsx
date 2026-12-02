@@ -26,6 +26,7 @@ import { AppConfig, Music } from "zeedle-nsh/native";
 import { LucideIcon, type LucideName } from "./icons";
 import cover from "../assets/cover.svg";
 import { languageName, parseLanguage, translate, type Language } from "./translations";
+import type { TranslationKey } from "nsh/i18n";
 import { createTrayOptions } from "./tray";
 import type {
   AppConfigValue,
@@ -120,7 +121,7 @@ function AppWindow() {
   let lastLyricsScrollOffset: number | null = null;
   let handledEnd = false;
 
-  const t = (key: string) => translate(language(), key);
+  const t = (key: TranslationKey) => translate(language(), key);
   function handleWindowClose() {
     saveConfig();
     closeWindow(
@@ -1161,7 +1162,7 @@ function AppWindow() {
         </View>
         <Text numberOfLines={2} style={{ ...textStyle(14, textColor()), textAlign: "center" }}>
           {t("Author:")} Jordan Haidee{"\n"}
-          {t("Version:")} 0.2.8
+          {t("Version:")} 0.2.9
         </Text>
         <View
           role="link"
