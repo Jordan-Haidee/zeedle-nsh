@@ -2,12 +2,13 @@
 
 ## Project Structure
 
-`App.tsx` is the NSH entry point; `ui/` contains the TSX interface, UI components, icons and their SVG assets, translations, and view types. `App.test.tsx` covers app behavior. Native Rust audio and metadata code lives in `src/lib.rs`, `src/audio.rs`, and `src/library.rs`, with spectrum processing in `src/spectrum.rs`. `theme.json` defines theme tokens. Cross-platform UI tests are in `tests/`, platform validation scripts in `scripts/`, and CI workflows in `.github/workflows/`. Screenshots used by the README live in `docs/screenshots/`.
+`App.tsx` is the NSH entry point; `ui/` contains the TSX interface, UI components, icons and their SVG assets, translations, and view types, with `ui/playbackStore.ts` holding the playback signals Rust owns. `App.test.tsx` covers app behavior. Native Rust audio and metadata code lives in `src/lib.rs`, `src/audio.rs`, and `src/library.rs`, with spectrum processing in `src/spectrum.rs`. `theme.json` defines theme tokens. Cross-platform UI tests are in `tests/`, platform validation scripts in `scripts/`, and CI workflows in `.github/workflows/`. Screenshots used by the README live in `docs/screenshots/`.
 
 ## Build, Test, and Package
 
 - `nsh run` starts the app with hot reload.
 - `nsh check -v` checks the TSX app and Rust crate; `nsh test App.test.tsx` runs app behavior tests.
+- `rust-toolchain.toml` pins the nightly that `.cargo/config.toml`'s build options need (parallel rustc frontend, line-table debug info, no incremental cache); rustup installs it on the first build. Cranelift is off on purpose: this dependency tree does not link or run under it. See `docs/nsh-0.9.0-migration.md`.
 - `bun run fmt` formats all TypeScript and TSX files with Oxfmt; `bun run fmt:check` checks formatting without changing files.
 - `bun run lint` lints TypeScript and TSX files with Oxlint.
 - The repository pre-commit hook checks formatting and lint for staged TypeScript/TSX files, then runs `nsh check`. Enable it once per clone with `git config core.hooksPath .githooks`.

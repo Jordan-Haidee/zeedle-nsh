@@ -38,17 +38,16 @@ Zeedle uses NSH 0.6.1 and Rust for its native audio backend. Bun runs the TypeSc
 Use Windows 10 version 1809 or later. Install:
 
 1. [Git for Windows](https://git-scm.com/download/win).
-2. [Rust through rustup](https://www.rust-lang.org/tools/install). In the installer, choose the MSVC toolchain and install the Visual Studio C++ Build Tools with the Windows SDK when prompted. Then open PowerShell and select stable Rust:
+2. [Rust through rustup](https://www.rust-lang.org/tools/install). In the installer, choose the MSVC toolchain and install the Visual Studio C++ Build Tools with the Windows SDK when prompted. The repository's `rust-toolchain.toml` pins the nightly `.cargo/config.toml` builds with, and rustup installs it on the first build:
 
    ```powershell
-   rustup toolchain install stable
-   rustup default stable
+   rustup toolchain install nightly-2026-12-08
    ```
 
 3. The [NSH CLI](https://nsh.dev/docs/installation/), pinned to the version used by this repository's CI:
 
    ```powershell
-   $env:NSH_VERSION = 'v0.8.0'
+   $env:NSH_VERSION = 'v0.9.0'
    irm https://nsh.dev/install.ps1 | iex
    ```
 
@@ -61,10 +60,10 @@ Use Windows 10 version 1809 or later. Install:
 
 ### macOS and Linux
 
-Install Git, stable Rust via [rustup](https://www.rust-lang.org/tools/install), and [Bun](https://bun.com/docs/installation). Install the repository's NSH version with the official installer:
+Install Git, Rust via [rustup](https://www.rust-lang.org/tools/install) (the pinned nightly of `rust-toolchain.toml`), and [Bun](https://bun.com/docs/installation). Install the repository's NSH version with the official installer:
 
 ```sh
-export NSH_VERSION=v0.8.0
+export NSH_VERSION=v0.9.0
 curl -fsSL https://nsh.dev/install.sh | sh
 ```
 

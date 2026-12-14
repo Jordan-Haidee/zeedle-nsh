@@ -38,17 +38,16 @@ Zeedle 使用 NSH 0.6.1 和 Rust 构建原生音频后端。Bun 用于运行 Typ
 使用 Windows 10 版本 1809 或更新版本，并安装：
 
 1. [Git for Windows](https://git-scm.com/download/win)。
-2. [通过 rustup 安装 Rust](https://www.rust-lang.org/tools/install)。安装时选择 MSVC 工具链，并按提示安装 Visual Studio C++ Build Tools 和 Windows SDK。然后在 PowerShell 中选择 stable 工具链：
+2. [通过 rustup 安装 Rust](https://www.rust-lang.org/tools/install)。安装时选择 MSVC 工具链，并按提示安装 Visual Studio C++ Build Tools 和 Windows SDK。本仓库的 `rust-toolchain.toml` 固定了 `.cargo/config.toml` 所需的 nightly 工具链，rustup 会在首次构建时安装它：
 
    ```powershell
-   rustup toolchain install stable
-   rustup default stable
+   rustup toolchain install nightly-2026-12-08
    ```
 
 3. [NSH CLI](https://nsh.dev/docs/installation/)，使用本仓库 CI 固定的版本：
 
    ```powershell
-   $env:NSH_VERSION = 'v0.8.0'
+   $env:NSH_VERSION = 'v0.9.0'
    irm https://nsh.dev/install.ps1 | iex
    ```
 
@@ -61,10 +60,10 @@ Zeedle 使用 NSH 0.6.1 和 Rust 构建原生音频后端。Bun 用于运行 Typ
 
 ### macOS 和 Linux
 
-安装 Git、通过 [rustup](https://www.rust-lang.org/tools/install) 安装 stable Rust，以及 [Bun](https://bun.com/docs/installation)。然后通过官方安装脚本安装本仓库所用的 NSH 版本：
+安装 Git、通过 [rustup](https://www.rust-lang.org/tools/install) 安装 Rust（`rust-toolchain.toml` 固定的 nightly），以及 [Bun](https://bun.com/docs/installation)。然后通过官方安装脚本安装本仓库所用的 NSH 版本：
 
 ```sh
-export NSH_VERSION=v0.8.0
+export NSH_VERSION=v0.9.0
 curl -fsSL https://nsh.dev/install.sh | sh
 ```
 
