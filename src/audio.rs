@@ -44,6 +44,7 @@ fn backend() -> &'static Backend {
             volume: 1.0,
             error: String::new(),
             spectrum: default_spectrum(),
+            completed: 0,
         }));
         let spectrum = Arc::new(Mutex::new(default_spectrum()));
         let spectrum_enabled = Arc::new(AtomicBool::new(true));
@@ -72,6 +73,8 @@ fn backend() -> &'static Backend {
                     }
                     let mut active_duration = 0.0;
                     let mut last_update = Instant::now();
+                    // Set once per finished track, so the count moves once.
+                    let mut counted_end = false;
 
                     loop {
                         match rx.recv_timeout(Duration::from_millis(60)) {
@@ -94,7 +97,14 @@ fn backend() -> &'static Backend {
                                             fft_tx.clone(),
                                             Arc::clone(&thread_spectrum_enabled),
                                         ));
+                                        // `get_pos` keeps the position of the
+                                        // source this one replaced (a seek
+                                        // before a load leaves it part-way in),
+                                        // so the new track starts counted from
+                                        // zero here.
+                                        let _ = player.try_seek(Duration::ZERO);
                                         player.set_volume(thread_state.lock().unwrap().volume);
+                                        counted_end = false;
                                         if autoplay {
                                             player.play();
                                         }
@@ -141,6 +151,7 @@ fn backend() -> &'static Backend {
                                     player.clear();
                                 }
                                 active_duration = 0.0;
+                                counted_end = true;
                                 let mut state = thread_state.lock().unwrap();
                                 state.position = 0.0;
                                 state.duration = 0.0;
@@ -177,6 +188,10 @@ fn backend() -> &'static Backend {
                                 } else if active_duration > 0.0 {
                                     state.position = active_duration;
                                     state.paused = true;
+                                    if !counted_end {
+                                        counted_end = true;
+                                        state.completed = state.completed.wrapping_add(1);
+                                    }
                                 }
                             }
                             last_update = Instant::now();
@@ -235,9 +250,20 @@ pub(crate) fn set_spectrum_enabled(enabled: bool) {
     }
 }
 
-pub(crate) fn state() -> String {
+/// The worker's state plus the spectrum the FFT worker last wrote.
+pub(crate) fn snapshot() -> PlaybackState {
     let backend = backend();
     let mut state = backend.state.lock().unwrap().clone();
     state.spectrum = backend.spectrum.lock().unwrap().clone();
-    serde_json::to_string(&state).unwrap_or_else(|_| "{}".into())
+    state
+}
+
+/// The spectrum bars alone, without taking the rest of the state.
+pub(crate) fn spectrum_now() -> Vec<f32> {
+    backend().spectrum.lock().unwrap().clone()
+}
+
+/// Forget the last error the worker reported (the error bar was dismissed).
+pub(crate) fn clear_error() {
+    backend().state.lock().unwrap().error.clear();
 }

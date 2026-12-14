@@ -1,53 +1,44 @@
 import { expect, open, test } from "nsh/test";
 import { AppConfig, Music } from "zeedle-nsh/native";
+import type { AppSettings } from "zeedle-nsh/native";
 import { createTrayOptions } from "./ui/tray";
 import { closeWindow } from "./ui/window";
 import "./tests/restore-app-config";
 
 const musicDirectory = Music.defaultDirectory();
-type TestAppConfig = {
-  song_dir: string;
-  current_song_path: string | null;
-  progress: number;
-  play_mode: "InOrder" | "Recursive" | "Random";
-  sort_key: "BySongName" | "BySinger" | "ByDuration";
-  sort_ascending: boolean;
-  lang: string;
-  light_ui: boolean;
-  follow_system_theme: boolean;
-  volume: number;
-  show_spectrum: boolean;
-  current_page: number;
-  sidebar_expanded: boolean;
-  gallery_viewport_y: number;
-  close_to_tray: boolean;
-};
 
-const configFromStorage = (storage: Record<string, string> = {}): TestAppConfig => ({
-  song_dir: storage["zeedle.music-directory"] ?? musicDirectory,
-  current_song_path: null,
+const configFromStorage = (storage: Record<string, string> = {}): AppSettings => ({
+  songDir: storage["zeedle.music-directory"] ?? musicDirectory,
+  currentSongPath: null,
   progress: 0,
-  play_mode: "InOrder",
-  sort_key: "BySongName",
-  sort_ascending: true,
+  playMode: "inOrder",
+  sortKey: "bySongName",
+  sortAscending: true,
   lang: "en",
-  light_ui: storage["zeedle.light-theme"] !== "false",
-  follow_system_theme: storage["zeedle.light-theme"] === undefined,
+  lightUi: storage["zeedle.light-theme"] !== "false",
+  followSystemTheme: storage["zeedle.light-theme"] === undefined,
   volume: 0.8,
-  show_spectrum: storage["zeedle.show-spectrum"] === "true",
-  current_page: 0,
-  sidebar_expanded: true,
-  gallery_viewport_y: 0,
-  close_to_tray: false,
+  showSpectrum: storage["zeedle.show-spectrum"] === "true",
+  currentPage: 0,
+  sidebarExpanded: true,
+  galleryViewportY: 0,
+  closeToTray: false,
 });
 
-const savedConfig = () => JSON.parse(AppConfig.load()) as TestAppConfig;
+/** The settings the app last saved, read the way the app writes them. */
+const savedConfig = () => AppConfig.load();
 
 async function openApp(options: NonNullable<Parameters<typeof open>[1]>) {
-  const error = AppConfig.save(JSON.stringify(configFromStorage(options.storage ?? {})));
+  const error = AppConfig.save(configFromStorage(options.storage ?? {}));
   if (error) throw new Error(error);
   return open("./App.tsx", options);
 }
+
+/** The audio worker's state, as the worker reports it right now. */
+const playback = () => Music.state();
+
+/** The library scan, typed by the Rust struct instead of parsed from JSON. */
+const librarySongs = () => Music.scan(musicDirectory);
 
 test("theme toggle stays beside the window controls", async () => {
   const app = await openApp({ width: 900, height: 510, platform: "windows" });
@@ -58,10 +49,7 @@ test("theme toggle stays beside the window controls", async () => {
 });
 
 test("one pause click stays paused across playback state polls", async () => {
-  const songs = JSON.parse(await Music.scan(musicDirectory)) as {
-    song_name: string;
-    singer: string;
-  }[];
+  const songs = await librarySongs();
   if (!songs.length)
     throw new Error("The default Music folder must contain a song for this playback test");
   const app = await openApp({
@@ -70,15 +58,15 @@ test("one pause click stays paused across playback state polls", async () => {
     platform: "windows",
     storage: { "zeedle.music-directory": musicDirectory },
   });
-  await app.waitFor(`text:${songs[0].song_name} - ${songs[0].singer}`);
+  await app.waitFor(`text:${songs[0].songName} - ${songs[0].singer}`);
   await app.press("id:control-play-pause");
   await app.waitFor("label:Pause");
   await app.press("id:control-play-pause");
-  await app.waitUntil(() => JSON.parse(Music.state()).paused === true);
+  await app.waitUntil(() => playback().paused === true);
   for (let poll = 0; poll < 6; poll++) {
     await app.wait(120);
     expect(app.shows("label:Play")).toBe(true);
-    expect(JSON.parse(Music.state()).paused).toBe(true);
+    expect(playback().paused).toBe(true);
   }
 });
 
@@ -141,12 +129,12 @@ test("the close to tray setting persists from the settings page", async () => {
     storage: { "zeedle.light-theme": "false" },
   });
   await app.waitFor("id:screen-0");
-  expect(savedConfig().close_to_tray).toBe(false);
+  expect(savedConfig().closeToTray).toBe(false);
 
   await app.press("id:nav-3");
   await app.waitFor("id:screen-3");
   await app.press("label:Keep in system tray when closing");
-  await app.waitUntil(() => savedConfig().close_to_tray);
+  await app.waitUntil(() => savedConfig().closeToTray);
 
   const window = app.window("main");
   await window.pressClose();
@@ -160,7 +148,7 @@ test("the custom title bar close button follows the close to tray setting", asyn
   await app.press("id:nav-3");
   await app.waitFor("id:screen-3");
   await app.press("label:Keep in system tray when closing");
-  await app.waitUntil(() => savedConfig().close_to_tray);
+  await app.waitUntil(() => savedConfig().closeToTray);
   await app.press("id:nav-0");
   await app.waitFor("id:screen-0");
   const window = app.window("main");
@@ -175,16 +163,14 @@ test("repeat and shuffle replace each other and toggle back to order", async () 
   const app = await openApp({ width: 900, height: 510, platform: "windows" });
   await app.wait(100);
   for (const [button, expected] of [
-    ["control-repeat", "repeat"],
-    ["control-repeat", "order"],
+    ["control-repeat", "recursive"],
+    ["control-repeat", "inOrder"],
     ["control-shuffle", "random"],
-    ["control-repeat", "order"],
+    ["control-repeat", "inOrder"],
     ["control-shuffle", "random"],
-  ]) {
+  ] as const) {
     await app.press(`id:${button}`);
-    const expectedConfigMode =
-      expected === "order" ? "InOrder" : expected === "repeat" ? "Recursive" : "Random";
-    await app.waitUntil(() => savedConfig().play_mode === expectedConfigMode);
+    await app.waitUntil(() => savedConfig().playMode === expected);
   }
 });
 
@@ -207,10 +193,7 @@ test("navigates between the five Zeedle pages", async () => {
 });
 
 test("playback shortcuts work from content and stay available to search typing", async () => {
-  const songs = JSON.parse(await Music.scan(musicDirectory)) as {
-    song_name: string;
-    singer: string;
-  }[];
+  const songs = await librarySongs();
   if (!songs.length)
     throw new Error("The default Music folder must contain a song for this keyboard test");
   const app = await openApp({
@@ -219,18 +202,18 @@ test("playback shortcuts work from content and stay available to search typing",
     platform: "windows",
     storage: { "zeedle.music-directory": musicDirectory },
   });
-  await app.waitFor(`text:${songs[0].song_name} - ${songs[0].singer}`);
+  await app.waitFor(`text:${songs[0].songName} - ${songs[0].singer}`);
 
   await app.keyboard.press("space");
-  await app.waitUntil(() => JSON.parse(Music.state()).paused === false);
+  await app.waitUntil(() => playback().paused === false);
   await app.keyboard.press("space");
-  await app.waitUntil(() => JSON.parse(Music.state()).paused === true);
+  await app.waitUntil(() => playback().paused === true);
 
   await app.press("id:nav-1");
   await app.type("id:song-search", "test");
   await app.keyboard.press("space");
   expect(app.value("id:song-search")).toBe("test ");
-  expect(JSON.parse(Music.state()).paused).toBe(true);
+  expect(playback().paused).toBe(true);
 });
 
 test("metadata actions open editable and confirmation dialogs", async () => {
@@ -258,10 +241,7 @@ test("metadata actions open editable and confirmation dialogs", async () => {
 });
 
 test("song rows start playback only on double click", async () => {
-  const songs = JSON.parse(await Music.scan(musicDirectory)) as {
-    song_name: string;
-    singer: string;
-  }[];
+  const songs = await librarySongs();
   if (!songs.length)
     throw new Error("The default Music folder must contain a song for this playback test");
   const app = await openApp({
@@ -277,10 +257,10 @@ test("song rows start playback only on double click", async () => {
   });
 
   await app.waitFor("text:万疆");
-  await app.waitFor(`text:${songs[0].song_name} - ${songs[0].singer}`);
+  await app.waitFor(`text:${songs[0].songName} - ${songs[0].singer}`);
   await app.press("text:万疆");
   await app.wait(100);
-  expect(app.texts()).toContain(`${songs[0].song_name} - ${songs[0].singer}`);
+  expect(app.texts()).toContain(`${songs[0].songName} - ${songs[0].singer}`);
   expect(app.shows("text:万疆 - 李玉刚")).toBe(false);
   await app.press("text:万疆");
   await app.wait(100);
@@ -393,28 +373,26 @@ test("pressing a lyric seeks the playing song", async () => {
   await app.press("text:Love Story");
   await app.waitFor("text:Love Story - Taylor Swift");
   await app.wait(200);
-  const positionBeforeSeek = (JSON.parse(Music.state()) as { position: number }).position;
+  const positionBeforeSeek = playback().position;
   await app.press("id:nav-2");
   await app.waitFor("text:We were both young when I first saw you");
   await app.press("text:We were both young when I first saw you");
   await app.wait(150);
-  const seekState = JSON.parse(Music.state()) as { position: number; paused: boolean };
+  const seekState = playback();
   expect(seekState.position > positionBeforeSeek + 10).toBe(true);
   await app.press("id:nav-0");
   await app.wait(120);
-  expect(app.texts().some((text) => text.startsWith("00:16 /"))).toBe(true);
+  // The lyric sits at 16.6 s and the track keeps playing from there, so the
+  // progress label reads a second either side of it.
+  expect(app.texts().some((text) => /^00:1[6-8] \//.test(text))).toBe(true);
 });
 
 test("lyric seek is retained before playback starts", async () => {
   const directory = musicDirectory;
-  const songs = JSON.parse(await Music.scan(directory)) as {
-    song_name: string;
-    singer: string;
-    song_path: string;
-  }[];
-  const song = songs.find((item) => item.song_name === "Deadman");
+  const songs = await Music.scan(directory);
+  const song = songs.find((item) => item.songName === "Deadman");
   if (!song) throw new Error("Deadman seek fixture was not found");
-  const lines = JSON.parse(await Music.lyrics(song.song_path)) as { time: number; text: string }[];
+  const lines = await Music.lyrics(song.songPath);
   const target = lines.find((line) => line.time >= 10);
   if (!target) throw new Error("Deadman seek fixture has no timestamped lyrics");
 
@@ -430,24 +408,21 @@ test("lyric seek is retained before playback starts", async () => {
       "zeedle.show-spectrum": "false",
     },
   });
-  await app.waitFor(`text:${song.song_name} - ${song.singer}`);
+  await app.waitFor(`text:${song.songName} - ${song.singer}`);
   await app.press("id:nav-2");
   await app.waitFor(`text:${target.text}`);
   await app.press(`text:${target.text}`);
   await app.wait(200);
-  const state = JSON.parse(Music.state()) as { position: number };
+  const state = playback();
   expect(state.position >= target.time - 1).toBe(true);
 });
 
 test("playback keeps the active lyric in the visible list", async () => {
   const directory = musicDirectory;
-  const songs = JSON.parse(await Music.scan(directory)) as {
-    song_name: string;
-    song_path: string;
-  }[];
-  const song = songs.find((item) => item.song_name === "Love Story");
+  const songs = await Music.scan(directory);
+  const song = songs.find((item) => item.songName === "Love Story");
   if (!song) throw new Error("Love Story fixture was not found");
-  const lyricItems = JSON.parse(await Music.lyrics(song.song_path)) as { time: number }[];
+  const lyricItems = await Music.lyrics(song.songPath);
   const targetTime = Math.max(
     ...lyricItems.filter((line) => line.time <= 90).map((line) => line.time),
   );
@@ -508,10 +483,10 @@ test("clicking the progress bar seeks the playing song", async () => {
   await app.press("text:一眼万年");
   await app.waitFor("text:一眼万年 - S.H.E");
   await app.wait(200);
-  const started = JSON.parse(Music.state()) as { position: number; duration: number };
+  const started = playback();
   await app.press("id:progress-seek");
   await app.wait(150);
-  const tapped = (JSON.parse(Music.state()) as { position: number }).position;
+  const tapped = playback().position;
   expect(tapped > started.position + started.duration * 0.4).toBe(true);
 });
 
@@ -533,19 +508,19 @@ test("dragging the progress slider seeks when the drag ends", async () => {
   await app.press("text:一眼万年");
   await app.waitFor("text:一眼万年 - S.H.E");
   await app.wait(150);
-  const before = (JSON.parse(Music.state()) as { position: number }).position;
+  const before = playback().position;
   const progressBefore = app.texts().find((text) => text.includes(" / 04:29"));
   await app.dragAndHold("label:Playback progress", { x: 150, y: 0 });
   await app.wait(100);
   await app.waitFor("id:progress-thumb-time");
   expect(app.shows("id:progress-thumb-time")).toBe(true);
-  const during = (JSON.parse(Music.state()) as { position: number }).position;
+  const during = playback().position;
   const progressDuring = app.texts().find((text) => text.includes(" / 04:29"));
   expect(progressDuring !== progressBefore).toBe(true);
   expect(during < before + 5).toBe(true);
   await app.drop();
   await app.wait(150);
-  const after = (JSON.parse(Music.state()) as { position: number }).position;
+  const after = playback().position;
   expect(after > before + 5).toBe(true);
 });
 
@@ -566,14 +541,14 @@ test("dragging the volume slider changes playback volume when the drag ends", as
   await app.hover("id:volume-control");
   await app.waitFor("label:Volume");
   await app.wait(150);
-  const before = (JSON.parse(Music.state()) as { volume: number }).volume;
+  const before = playback().volume;
   await app.dragAndHold("label:Volume", { x: 0, y: 20 });
   await app.wait(150);
-  const during = (JSON.parse(Music.state()) as { volume: number }).volume;
+  const during = playback().volume;
   expect(Math.abs(during - before) < 0.01).toBe(true);
   await app.drop();
   await app.waitUntil(() => {
-    const volume = (JSON.parse(Music.state()) as { volume: number }).volume;
+    const volume = playback().volume;
     return Math.abs(volume - before) > 0.1;
   });
 });
@@ -587,7 +562,7 @@ test("mounted settings restyle when the system appearance changes", async () => 
   });
 
   await app.wait(100);
-  expect(savedConfig().follow_system_theme).toBe(true);
+  expect(savedConfig().followSystemTheme).toBe(true);
   await app.press("id:nav-3");
   await app.wait(250);
   const darkPlayback = app.spanStyle("text:Playback").color;
@@ -615,8 +590,8 @@ test("turning off system-follow pins the current appearance", async () => {
   const lightText = app.spanStyle("text:Music directory").color;
   await app.press("text:Follow system theme");
   await app.wait(300);
-  expect(savedConfig().follow_system_theme).toBe(false);
-  expect(savedConfig().light_ui).toBe(true);
+  expect(savedConfig().followSystemTheme).toBe(false);
+  expect(savedConfig().lightUi).toBe(true);
   const pinnedText = app.spanStyle("text:Music directory").color;
   await app.setColorScheme("dark");
   await app.wait(100);

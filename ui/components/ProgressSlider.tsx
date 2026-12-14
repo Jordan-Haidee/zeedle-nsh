@@ -1,17 +1,17 @@
 import { Slider } from "nsh/base";
-import type { Signal } from "nsh";
+import type { Accessor } from "nsh";
 import { Text } from "./Text";
 import { timeLabel } from "../format";
 
 type ProgressSliderProps = {
-  position: Signal<number>;
-  duration: Signal<number>;
+  position: Accessor<number>;
+  duration: Accessor<number>;
   label: string;
   onChange: (position: number) => void;
   onChangeEnd: (position: number) => void;
 };
 
-function ProgressThumbTime(props: { position: Signal<number> }) {
+function ProgressThumbTime(props: { position: Accessor<number> }) {
   return (
     <Text
       testID="progress-thumb-time"

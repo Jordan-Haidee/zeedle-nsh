@@ -28,16 +28,10 @@ import cover from "../assets/cover.svg";
 import { languageName, parseLanguage, translate, type Language } from "./translations";
 import type { TranslationKey } from "nsh/i18n";
 import { createTrayOptions } from "./tray";
-import type {
-  AppConfigValue,
-  LyricItem,
-  Page,
-  PlaybackState,
-  PlayMode,
-  SongInfo,
-  SortField,
-} from "./types";
+import type { LyricItem, Page, PlayMode, SongInfo, SortField } from "./types";
+import type { AppSettings } from "zeedle-nsh/native";
 import { sameSongPath, timeLabel } from "./format";
+import { playback } from "./playbackStore";
 import { selectNextSong, selectPreviousSong } from "./playback";
 import { closeWindow } from "./window";
 
@@ -50,16 +44,16 @@ const contentCornerStyle = {
 
 function AppWindow() {
   const startupStartedAt = Date.now();
-  const config = JSON.parse(AppConfig.load()) as AppConfigValue;
+  const config = AppConfig.load();
   const appFontFamily = AppConfig.defaultFontFamily();
   const win = currentWindow();
-  const page = signal<Page>(Math.max(0, Math.min(4, config.current_page)) as Page);
-  const expanded = signal(config.sidebar_expanded);
-  const closeToTray = signal(config.close_to_tray);
+  const page = signal<Page>(Math.max(0, Math.min(4, config.currentPage)) as Page);
+  const expanded = signal(config.sidebarExpanded);
+  const closeToTray = signal(config.closeToTray);
   const light = () => colorScheme() === "light";
-  const followSystem = signal(config.follow_system_theme);
+  const followSystem = signal(config.followSystemTheme);
   const language = signal<Language>(parseLanguage(config.lang));
-  const directory = signal(config.song_dir || Music.defaultDirectory());
+  const directory = signal(config.songDir || Music.defaultDirectory());
   const songs = signal<SongInfo[]>([]);
   const current = signal<SongInfo | null>(null);
   const lyrics = signal<LyricItem[]>([]);
@@ -69,33 +63,32 @@ function AppWindow() {
   const searchResults = signal<SongInfo[]>([]);
   const loading = signal(false);
   const sortField = signal<SortField>(
-    config.sort_key === "BySinger"
+    config.sortKey === "bySinger"
       ? "singer"
-      : config.sort_key === "ByDuration"
-        ? "duration_secs"
-        : "song_name",
+      : config.sortKey === "byDuration"
+        ? "durationSecs"
+        : "songName",
   );
-  const ascending = signal(config.sort_ascending);
-  const mode = signal<PlayMode>(
-    config.play_mode === "Recursive"
-      ? "repeat"
-      : config.play_mode === "Random"
-        ? "random"
-        : "order",
-  );
-  const position = signal(config.progress);
-  const duration = signal(0);
-  const paused = signal(true);
+  const ascending = signal(config.sortAscending);
+  const mode = signal<PlayMode>(config.playMode);
+  // The position shows the finger's value (or the one just seeked to) until
+  // the audio worker reports it back; `reportedPosition` is Rust's.
+  const seekPreview = signal<number | null>(null);
+  const reportedPosition = () => playback.position();
+  const status = () => playback.status();
+  const position = () => seekPreview() ?? reportedPosition();
+  const duration = () => status().duration;
+  const paused = () => status().paused;
   const playerLoaded = signal(false);
   const volume = signal(config.volume);
-  const showSpectrum = signal(config.show_spectrum);
-  const galleryViewportY = signal(config.gallery_viewport_y);
-  const requestedSongPath = config.current_song_path;
-  const spectrumBars = signal<number[]>(Array.from({ length: 48 }, () => 0));
-  const playerError = signal("");
-  const seeking = signal(false);
-  let pendingSeekPosition: number | null = null;
-  let pendingSeekUntil = 0;
+  const showSpectrum = signal(config.showSpectrum);
+  const galleryViewportY = signal(config.galleryViewportY);
+  const requestedSongPath = config.currentSongPath;
+  const spectrumBars = () => playback.spectrum();
+  // Errors this page knows about (a scan, a picker); the audio worker's own
+  // error rides on `status` and is dismissed through `Music.clearError`.
+  const pageError = signal("");
+  const playerError = () => pageError() || status().error;
   const trackWidth = signal(1);
   const history = signal<string[]>([]);
   const historyIndex = signal(-1);
@@ -119,7 +112,12 @@ function AppWindow() {
   let manualLyricsScrollUntil = 0;
   let ignoreProgrammaticLyricsScrollUntil = 0;
   let lastLyricsScrollOffset: number | null = null;
-  let handledEnd = false;
+  // The worker's count of finished tracks, as this page last saw it: a change
+  // means the track ended, whatever the position says. -1: not read yet, so the
+  // first effect run takes the count as the starting point. Reading it here
+  // would re-run this whole body on every playback change: `<Window>{AppWindow}`
+  // makes the body a render effect, and it starts the scan and the load.
+  let completedTracks = -1;
 
   const t = (key: TranslationKey) => translate(language(), key);
   function handleWindowClose() {
@@ -133,11 +131,11 @@ function AppWindow() {
   win.on("closePress", handleWindowClose);
   async function openExternalUrl(url: string) {
     const error = await Music.openUrl(url);
-    if (error) playerError.set(error);
+    if (error) pageError.set(error);
   }
 
-  if (config.follow_system_theme) setColorScheme("system");
-  else setColorScheme(config.light_ui ? "light" : "dark");
+  if (config.followSystemTheme) setColorScheme("system");
+  else setColorScheme(config.lightUi ? "light" : "dark");
 
   const displayedSongs = () => {
     const items = [...songs()];
@@ -159,7 +157,7 @@ function AppWindow() {
     if (!term) return [];
     return songs()
       .map((song, index) => {
-        const title = song.song_name.toLocaleLowerCase();
+        const title = song.songName.toLocaleLowerCase();
         const artist = song.singer.toLocaleLowerCase();
         const score =
           (title === term ? 100 : title.startsWith(term) ? 80 : title.includes(term) ? 60 : 0) +
@@ -179,13 +177,13 @@ function AppWindow() {
 
   async function refreshSongs(path = directory()) {
     loading.set(true);
-    playerError.set("");
+    pageError.set("");
     try {
-      const result = JSON.parse(await Music.scan(path)) as SongInfo[];
+      const result = await Music.scan(path);
       songs.set(result);
       searchResults.set(searchSongs(search()));
       directory.set(path);
-      const updatedCurrent = result.find((song) => song.song_path === current()?.song_path);
+      const updatedCurrent = result.find((song) => song.songPath === current()?.songPath);
       if (updatedCurrent) current.set(updatedCurrent);
       if (!result.length) {
         Music.stop();
@@ -193,38 +191,34 @@ function AppWindow() {
         current.set(null);
         lyrics.set([]);
         art.set(cover);
-        position.set(0);
-        duration.set(0);
+        seekPreview.set(0);
         return;
       }
       const active =
         result.find((song) =>
-          sameSongPath(song.song_path, current()?.song_path ?? requestedSongPath),
+          sameSongPath(song.songPath, current()?.songPath ?? requestedSongPath),
         ) ?? result[0];
-      if (!current() || !result.some((song) => song.song_path === current()?.song_path)) {
+      if (!current() || !result.some((song) => song.songPath === current()?.songPath)) {
         Music.stop();
         playerLoaded.set(true);
         current.set(active);
-        const restoreProgress = sameSongPath(active.song_path, requestedSongPath)
-          ? Math.max(0, Math.min(config.progress, active.duration_secs))
+        const restoreProgress = sameSongPath(active.songPath, requestedSongPath)
+          ? Math.max(0, Math.min(config.progress, active.durationSecs))
           : 0;
-        position.set(restoreProgress);
-        duration.set(active.duration_secs);
-        paused.set(true);
         lastAutoScrolledLyric = -1;
-        Music.load(active.song_path);
-        if (restoreProgress > 0) Music.seek(restoreProgress);
-        const [lyricsJson, nextArt] = await Promise.all([
-          Music.lyrics(active.song_path),
-          Music.cover(active.song_path),
+        Music.load(active.songPath);
+        if (restoreProgress > 0) seekTo(restoreProgress);
+        const [nextLyrics, nextArt] = await Promise.all([
+          Music.lyrics(active.songPath),
+          Music.cover(active.songPath),
         ]);
-        if (current()?.song_path === active.song_path) {
-          lyrics.set(JSON.parse(lyricsJson) as LyricItem[]);
+        if (current()?.songPath === active.songPath) {
+          lyrics.set(nextLyrics);
           art.set(nextArt || cover);
         }
       }
     } catch (error) {
-      playerError.set(String(error));
+      pageError.set(String(error));
     } finally {
       loading.set(false);
     }
@@ -236,24 +230,20 @@ function AppWindow() {
     current.set(song);
     lastAutoScrolledLyric = -1;
     playerLoaded.set(true);
-    position.set(0);
-    duration.set(song.duration_secs);
-    paused.set(false);
-    playerError.set("");
-    handledEnd = false;
+    seekPreview.set(0);
+    pageError.set("");
     if (addHistory) {
       const next = history().slice(0, historyIndex() + 1);
-      next.push(song.song_path);
+      next.push(song.songPath);
       history.set(next);
       historyIndex.set(next.length - 1);
     }
-    Music.play(song.song_path);
-    const [lyricsJson, nextArt] = await Promise.all([
-      Music.lyrics(song.song_path),
-      Music.cover(song.song_path),
+    Music.play(song.songPath);
+    const [nextLyrics, nextArt] = await Promise.all([
+      Music.lyrics(song.songPath),
+      Music.cover(song.songPath),
     ]);
-    const nextLyrics = JSON.parse(lyricsJson) as LyricItem[];
-    if (current()?.song_path === song.song_path) {
+    if (current()?.songPath === song.songPath) {
       lyrics.set(nextLyrics);
       art.set(nextArt || cover);
     }
@@ -262,28 +252,28 @@ function AppWindow() {
   function playNext() {
     const list = songs();
     const nextHistoryIndex = historyIndex() + 1;
-    const nextHistorySong = list.find((song) => song.song_path === history()[nextHistoryIndex]);
+    const nextHistorySong = list.find((song) => song.songPath === history()[nextHistoryIndex]);
     const song = selectNextSong(
       list,
-      current()?.song_path ?? null,
+      current()?.songPath ?? null,
       mode(),
       history(),
       historyIndex(),
     );
     if (!song) return;
-    if (mode() === "random" && nextHistorySong?.song_path === song.song_path) {
+    if (mode() === "random" && nextHistorySong?.songPath === song.songPath) {
       historyIndex.set(nextHistoryIndex);
       void playSong(song, false);
       return;
     }
-    void playSong(song, mode() === "repeat" ? false : true);
+    void playSong(song, mode() !== "recursive");
   }
 
   function playPrevious() {
     const list = songs();
     const previousHistoryIndex = historyIndex() - 1;
     const previousHistorySong = list.find(
-      (song) => song.song_path === history()[previousHistoryIndex],
+      (song) => song.songPath === history()[previousHistoryIndex],
     );
     if (mode() === "random" && previousHistorySong) {
       historyIndex.set(previousHistoryIndex);
@@ -292,7 +282,7 @@ function AppWindow() {
     }
     const song = selectPreviousSong(
       list,
-      current()?.song_path ?? null,
+      current()?.songPath ?? null,
       mode(),
       history(),
       historyIndex(),
@@ -315,22 +305,30 @@ function AppWindow() {
     const target = !paused();
     pausePending.set(true);
     try {
-      paused.set(await Music.setPaused(target));
+      await Music.setPaused(target);
     } finally {
       pausePending.set(false);
     }
   }
 
-  function changeMode(next: "order" | "repeat" | "random") {
+  function changeMode(next: PlayMode) {
     mode.set(next);
   }
 
+  /**
+   * Seek to `seconds`, showing the target until the worker reports it back:
+   * a seek the worker never confirms (a file that cannot seek) still hands the
+   * progress bar back to it after a moment. `duration()` is still the previous
+   * track's for a moment after a load, so a limit of zero means unclamped.
+   */
   function seekTo(seconds: number) {
-    const next = Math.max(0, Math.min(duration(), seconds));
-    pendingSeekPosition = next;
-    pendingSeekUntil = Date.now() + 1500;
-    position.set(next);
+    const limit = duration();
+    const next = Math.max(0, limit > 0 ? Math.min(limit, seconds) : seconds);
+    seekPreview.set(next);
     Music.seek(next);
+    setTimeout(() => {
+      if (seekPreview() === next) seekPreview.set(null);
+    }, 1500);
   }
 
   function progressAtX(x: number) {
@@ -410,7 +408,11 @@ function AppWindow() {
     f5: () => navigateToPage(4),
   };
 
-  keymap.bind(shortcuts, { when: "notEditing", scope: "window" });
+  // `scope: "app"`: the app has one window, and 0.9's headless test host
+  // gives a `<Window>`'s children no window to scope to (`scope: "window"`
+  // throws there, while the desktop hosts accept it), so an app-wide binding
+  // is the one form both hosts run.
+  keymap.bind(shortcuts, { when: "notEditing", scope: "app" });
 
   async function chooseDirectory() {
     const path = await Music.chooseDirectory();
@@ -419,7 +421,7 @@ function AppWindow() {
 
   async function beginEdit(song: SongInfo) {
     editingSong.set(song);
-    editTitle.set(song.song_name);
+    editTitle.set(song.songName);
     editArtist.set(song.singer);
     editAlbum.set("");
     editCoverPath.set("");
@@ -430,15 +432,9 @@ function AppWindow() {
     editLyricsPreview.set("");
     editError.set("");
     try {
-      const metadata = JSON.parse(await Music.editorMetadata(song.song_path)) as {
-        title?: string;
-        artist?: string;
-        album?: string;
-        cover?: string;
-        lyrics?: string;
-      };
-      if (editingSong()?.song_path === song.song_path) {
-        editTitle.set(metadata.title || song.song_name);
+      const metadata = await Music.editorMetadata(song.songPath);
+      if (editingSong()?.songPath === song.songPath) {
+        editTitle.set(metadata.title || song.songName);
         editArtist.set(metadata.artist || song.singer);
         editAlbum.set(metadata.album || "");
         editCoverPreview.set(metadata.cover || cover);
@@ -490,7 +486,7 @@ function AppWindow() {
     editError.set("");
     try {
       const error = await Music.updateMetadata(
-        song.song_path,
+        song.songPath,
         editTitle(),
         editArtist(),
         editAlbum(),
@@ -513,10 +509,10 @@ function AppWindow() {
   async function confirmDelete() {
     const song = deleteTarget();
     if (!song) return;
-    const error = await Music.deleteSong(song.song_path);
+    const error = await Music.deleteSong(song.songPath);
     deleteTarget.set(null);
     if (error) {
-      playerError.set(error);
+      pageError.set(error);
       return;
     }
     await refreshSongs();
@@ -537,37 +533,37 @@ function AppWindow() {
     Music.setSpectrumEnabled(showSpectrum());
     await refreshSongs(directory());
   })()
-    .catch((error) => playerError.set(String(error)))
+    .catch((error) => pageError.set(String(error)))
     .finally(() => {
       win.show();
       Music.logFirstScreenReady(Math.max(0, Date.now() - startupStartedAt));
     });
 
   function saveConfig() {
-    const snapshot: AppConfigValue = {
+    const snapshot: AppSettings = {
       ...config,
-      song_dir: directory(),
-      current_song_path: current()?.song_path ?? null,
+      songDir: directory(),
+      currentSongPath: current()?.songPath ?? null,
       progress: position(),
-      play_mode: mode() === "repeat" ? "Recursive" : mode() === "random" ? "Random" : "InOrder",
-      sort_key:
+      playMode: mode(),
+      sortKey:
         sortField() === "singer"
-          ? "BySinger"
-          : sortField() === "duration_secs"
-            ? "ByDuration"
-            : "BySongName",
-      sort_ascending: ascending(),
+          ? "bySinger"
+          : sortField() === "durationSecs"
+            ? "byDuration"
+            : "bySongName",
+      sortAscending: ascending(),
       lang: language() === "en" ? "" : language(),
-      light_ui: light(),
-      follow_system_theme: followSystem(),
+      lightUi: light(),
+      followSystemTheme: followSystem(),
       volume: volume(),
-      show_spectrum: showSpectrum(),
-      current_page: page(),
-      sidebar_expanded: expanded(),
-      gallery_viewport_y: galleryViewportY(),
-      close_to_tray: closeToTray(),
+      showSpectrum: showSpectrum(),
+      currentPage: page(),
+      sidebarExpanded: expanded(),
+      galleryViewportY: galleryViewportY(),
+      closeToTray: closeToTray(),
     };
-    const error = AppConfig.save(JSON.stringify(snapshot));
+    const error = AppConfig.save(snapshot);
     if (error) console.error(`failed to save config: ${error}`);
   }
 
@@ -576,7 +572,7 @@ function AppWindow() {
     page();
     expanded();
     directory();
-    current()?.song_path;
+    current()?.songPath;
     mode();
     sortField();
     ascending();
@@ -596,35 +592,27 @@ function AppWindow() {
   });
   cleanup(saveConfig);
 
-  setInterval(() => {
-    const state = JSON.parse(Music.state()) as PlaybackState;
-    if (!state.paused && state.duration > 0) {
-      if (pendingSeekPosition !== null) {
-        if (
-          Date.now() >= pendingSeekUntil ||
-          Math.abs(state.position - pendingSeekPosition) <= 0.5
-        ) {
-          pendingSeekPosition = null;
-        }
-      }
-      if (!seeking() && pendingSeekPosition === null) position.set(state.position);
-      duration.set(state.duration);
-    }
-    if (!pausePending()) paused.set(state.paused);
-    autoScrollLyrics(state.position);
-    if (state.error) playerError.set(state.error);
-    volume.set(state.volume);
-    spectrumBars.set(state.spectrum);
-    if (
-      !state.paused &&
-      state.duration > 0 &&
-      state.position >= state.duration - 0.12 &&
-      !handledEnd
-    ) {
-      handledEnd = true;
+  // The worker's position drives the lyric scroll, and its count of finished
+  // tracks advances the playlist. Both read signals, so they run on their
+  // changes and on nothing else.
+  effect(() => {
+    autoScrollLyrics(reportedPosition());
+    const transport = status();
+    if (completedTracks < 0) {
+      completedTracks = transport.completed;
+    } else if (transport.completed !== completedTracks) {
+      completedTracks = transport.completed;
       playNext();
     }
-  }, 120);
+  });
+
+  // A seek the worker confirmed hands the progress bar back to it: within
+  // half a second of where the drag or the click left it.
+  effect(() => {
+    const target = seekPreview();
+    if (target === null) return;
+    if (Math.abs(reportedPosition() - target) <= 0.5) seekPreview.set(null);
+  });
 
   const textColor = () => token("foreground");
   const secondaryColor = () => token("text-secondary");
@@ -695,9 +683,9 @@ function AppWindow() {
     return (
       <List
         each={props.items}
-        keyExtractor={(song) => song.song_path}
+        keyExtractor={(song) => song.songPath}
         estimatedItemSize={30}
-        contentOffset={props.gallery ? { x: 0, y: config.gallery_viewport_y } : undefined}
+        contentOffset={props.gallery ? { x: 0, y: config.galleryViewportY } : undefined}
         onScroll={
           props.gallery ? (event) => galleryViewportY.set(Math.max(0, event.offset.y)) : undefined
         }
@@ -716,7 +704,7 @@ function AppWindow() {
         }
       >
         {(item) => {
-          const isPlaying = () => current()?.song_path === item().song_path;
+          const isPlaying = () => current()?.songPath === item().songPath;
           const openActions = () => {
             const selected = item();
             void Menu.popup([
@@ -731,7 +719,7 @@ function AppWindow() {
           return (
             <View
               testID={`song-row-${item().id}`}
-              accessibilityLabel={item().song_name}
+              accessibilityLabel={item().songName}
               onPress={(event) => {
                 if (event?.clickCount !== 2) return;
                 void playSong(item());
@@ -754,7 +742,7 @@ function AppWindow() {
                     marginLeft: "40%",
                   }}
                 >
-                  {item().song_name}
+                  {item().songName}
                 </Text>
               </View>
               <View class="w-[33%] justify-center">
@@ -792,16 +780,16 @@ function AppWindow() {
         <View class="h-7.5 flex-row items-center justify-between">
           <View
             onPress={() => {
-              if (sortField() === "song_name") ascending.set(!ascending());
+              if (sortField() === "songName") ascending.set(!ascending());
               else {
-                sortField.set("song_name");
+                sortField.set("songName");
                 ascending.set(true);
               }
             }}
             class="w-[33%] h-full flex-row items-center gap-1.25 hover:bg-hover"
           >
             <Text style={{ ...textStyle(14, mutedColor()), marginLeft: "40%" }}>{t("Title")}</Text>
-            {sortField() === "song_name" ? (
+            {sortField() === "songName" ? (
               <LucideIcon
                 name={ascending() ? "arrowUp" : "arrowDown"}
                 size={12}
@@ -830,9 +818,9 @@ function AppWindow() {
           </View>
           <View
             onPress={() => {
-              if (sortField() === "duration_secs") ascending.set(!ascending());
+              if (sortField() === "durationSecs") ascending.set(!ascending());
               else {
-                sortField.set("duration_secs");
+                sortField.set("durationSecs");
                 ascending.set(true);
               }
             }}
@@ -841,7 +829,7 @@ function AppWindow() {
             <Text style={{ ...textStyle(14, mutedColor()), marginLeft: "40%" }}>
               {t("Duration")}
             </Text>
-            {sortField() === "duration_secs" ? (
+            {sortField() === "durationSecs" ? (
               <LucideIcon
                 name={ascending() ? "arrowUp" : "arrowDown"}
                 size={12}
@@ -955,7 +943,7 @@ function AppWindow() {
               }}
             >
               <Text numberOfLines={1} style={textStyle(14, textColor())}>
-                {`${t("Title:")} ${current()?.song_name ?? t("No song")}`}
+                {`${t("Title:")} ${current()?.songName ?? t("No song")}`}
               </Text>
             </View>
           </View>
@@ -1191,14 +1179,8 @@ function AppWindow() {
             position={position}
             duration={duration}
             label={t("Playback progress")}
-            onChange={(next) => {
-              seeking.set(true);
-              position.set(next);
-            }}
-            onChangeEnd={(next) => {
-              seekTo(next);
-              seeking.set(false);
-            }}
+            onChange={(next) => seekPreview.set(next)}
+            onChangeEnd={(next) => seekTo(next)}
           />
         </View>
         <View class="h-17 flex-row items-center">
@@ -1218,7 +1200,7 @@ function AppWindow() {
                 style={{ ...textStyle(14, textColor()), textAlign: "center" }}
               >
                 {current()
-                  ? `${current()!.song_name} - ${current()!.singer}`
+                  ? `${current()!.songName} - ${current()!.singer}`
                   : t("No song selected")}
               </Text>
             </View>
@@ -1228,12 +1210,12 @@ function AppWindow() {
               testID="control-repeat"
               accessibilityLabel={t("Repeat current track")}
               accessibilityState={{ selected: mode() !== "random" }}
-              onPress={() => changeMode(mode() === "order" ? "repeat" : "order")}
+              onPress={() => changeMode(mode() === "inOrder" ? "recursive" : "inOrder")}
               class="items-center justify-center"
               style={controlStyle(20)}
             >
               <LucideIcon
-                name={mode() === "repeat" ? "repeat2" : "repeat"}
+                name={mode() === "recursive" ? "repeat2" : "repeat"}
                 size={18}
                 color={mode() !== "random" ? accentColor() : secondaryColor()}
               />
@@ -1434,7 +1416,10 @@ function AppWindow() {
 
       {playerError() ? (
         <View
-          onPress={() => playerError.set("")}
+          onPress={() => {
+            pageError.set("");
+            Music.clearError();
+          }}
           style={{
             position: "absolute",
             right: 15,
@@ -1565,7 +1550,7 @@ function AppWindow() {
         <View class="absolute inset-0 z-21 items-center justify-center p-5">
           <View class="w-92.5 max-w-full gap-2.75 rounded-lg border border-border bg-page p-5">
             <Text style={textStyle(17, textColor(), "600")}>{t("Delete this song?")}</Text>
-            <Text style={textStyle(13, textColor(), "500")}>{deleteTarget()?.song_name}</Text>
+            <Text style={textStyle(13, textColor(), "500")}>{deleteTarget()?.songName}</Text>
             <Text numberOfLines={2} style={textStyle(11, secondaryColor())}>
               {t("The audio file will be removed from your device.")}
             </Text>

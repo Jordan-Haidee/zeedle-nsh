@@ -11,7 +11,7 @@ use lofty::{
     tag::{Accessor, ItemKey, Tag, TagExt},
 };
 
-use crate::{LyricItem, SongInfo};
+use crate::{EditorMetadata, LyricItem, SongInfo};
 
 fn meta(path: &Path) -> Option<SongInfo> {
     let tagged = lofty::read_from_path(path).ok()?;
@@ -208,9 +208,9 @@ pub(crate) fn cover_data_url(path: &Path) -> String {
     )
 }
 
-pub(crate) fn editor_metadata(path: &Path) -> String {
+pub(crate) fn editor_metadata(path: &Path) -> EditorMetadata {
     let Ok(tagged) = lofty::read_from_path(path) else {
-        return "{}".into();
+        return EditorMetadata::default();
     };
     let tag = tagged.primary_tag();
     let title = tag
@@ -231,7 +231,13 @@ pub(crate) fn editor_metadata(path: &Path) -> String {
         .unwrap_or_default()
         .to_owned();
     let cover = cover_data_url(path);
-    serde_json::json!({ "title": title, "artist": artist, "album": album, "lyrics": lyrics, "cover": cover }).to_string()
+    EditorMetadata {
+        title,
+        artist,
+        album,
+        lyrics,
+        cover,
+    }
 }
 
 pub(crate) fn update_metadata(

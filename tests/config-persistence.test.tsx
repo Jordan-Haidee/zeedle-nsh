@@ -2,24 +2,15 @@ import { expect, open, test } from "nsh/test";
 import { AppConfig } from "zeedle-nsh/native";
 import "./restore-app-config";
 
-type PersistedConfig = {
-  song_dir: string;
-  current_song_path: string | null;
-  progress: number;
-  play_mode: string;
-  sort_key: string;
-  sort_ascending: boolean;
-  lang: string;
-  light_ui: boolean;
-  follow_system_theme: boolean;
-  volume: number;
-  show_spectrum: boolean;
-  current_page: number;
-  sidebar_expanded: boolean;
-  gallery_viewport_y: number;
-};
+const originalConfig = AppConfig.load();
 
-const originalConfig = JSON.parse(AppConfig.load()) as PersistedConfig;
+// The settings this test starts from, written before the app reads them: the
+// About page with a collapsed sidebar, so the assertions below do not depend
+// on the page and the sidebar state the machine last closed on. The language
+// is `zh` here — the legacy `zeedle.language` key below is cleared, never read.
+const initialConfig = { ...originalConfig, currentPage: 4, lang: "zh", sidebarExpanded: false };
+const error = AppConfig.save(initialConfig);
+if (error) throw new Error(error);
 
 const legacySettings = {
   "zeedle.music-directory": "C:/legacy-music",
@@ -42,31 +33,29 @@ test("loads Slint TOML, clears legacy keys, and saves current UI state on dispos
   await new Promise((resolve) => setTimeout(resolve, 250));
   expect(Object.keys(app.storage()).filter((key) => key.startsWith("zeedle."))).toEqual([]);
   await app.press("id:sidebar-toggle");
-  expect(app.texts()).toContain("曲库");
+  await app.waitFor("text:曲库");
   await app.wait(600);
   app.dispose();
   await new Promise((resolve) => setTimeout(resolve, 150));
 
-  const saved = JSON.parse(AppConfig.load()) as PersistedConfig;
-  const normalizePath = (value: string | null) => value?.replaceAll("\\", "/") ?? null;
+  const saved = AppConfig.load();
+  const normalizePath = (value: string | null | undefined) => value?.replaceAll("\\", "/") ?? null;
   for (const key of [
     "progress",
-    "play_mode",
-    "sort_key",
-    "sort_ascending",
+    "playMode",
+    "sortKey",
+    "sortAscending",
     "lang",
-    "light_ui",
-    "follow_system_theme",
+    "lightUi",
+    "followSystemTheme",
     "volume",
-    "show_spectrum",
-    "current_page",
-    "gallery_viewport_y",
+    "showSpectrum",
+    "currentPage",
+    "galleryViewportY",
   ] as const) {
-    expect(saved[key]).toBe(originalConfig[key]);
+    expect(saved[key]).toBe(initialConfig[key]);
   }
-  expect(normalizePath(saved.song_dir)).toBe(normalizePath(originalConfig.song_dir));
-  expect(normalizePath(saved.current_song_path)).toBe(
-    normalizePath(originalConfig.current_song_path),
-  );
-  expect(saved.sidebar_expanded).toBe(!originalConfig.sidebar_expanded);
+  expect(normalizePath(saved.songDir)).toBe(normalizePath(initialConfig.songDir));
+  expect(normalizePath(saved.currentSongPath)).toBe(normalizePath(initialConfig.currentSongPath));
+  expect(saved.sidebarExpanded).toBe(!initialConfig.sidebarExpanded);
 });

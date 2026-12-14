@@ -19,7 +19,9 @@ test("renders desktop pages and captures platform screenshots", async () => {
   expect((await app.screenshot("target/platform-render-library.png")).length > 1000).toBe(true);
 
   await app.press("id:nav-3");
-  await app.waitFor("text:Music directory");
+  // By page id, not by a label: the settings on this machine may be in any
+  // language, and the page is what this screenshot covers.
+  await app.waitFor("id:screen-3");
   expect((await app.screenshot("target/platform-render-settings.png")).length > 1000).toBe(true);
 
   await app.press("id:nav-4");

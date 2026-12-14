@@ -1,8 +1,10 @@
-use std::{path::Path, time::Instant};
+use std::{
+    path::Path,
+    time::{Duration, Instant},
+};
 
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use nsh_core::prelude::*;
-use serde::{Deserialize, Serialize};
 
 mod config;
 mod logger;
@@ -53,9 +55,9 @@ pub struct AppConfig;
 
 #[module]
 impl AppConfig {
-    /// Load the TOML configuration as JSON for the TSX UI.
-    pub fn load() -> String {
-        serde_json::to_string(&config::Config::load()).unwrap_or_else(|_| "{}".into())
+    /// The settings the last session saved, or the defaults on a first run.
+    pub fn load() -> config::AppSettings {
+        config::Config::load().into()
     }
 
     /// Match the original app's CJK-capable UI font on each desktop platform.
@@ -92,18 +94,16 @@ impl AppConfig {
         }
     }
 
-    /// Save a complete Config snapshot serialized as JSON.
-    pub fn save(value: String) -> String {
-        let Ok(config) = serde_json::from_str::<config::Config>(&value) else {
-            return "invalid app configuration JSON".into();
-        };
+    /// Save a complete settings snapshot. An empty result means it was saved.
+    pub fn save(settings: config::AppSettings) -> String {
+        let config: config::Config = settings.into();
         config
             .save()
             .map_or_else(|error| error.to_string(), |_| String::new())
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, JsObject)]
 pub struct SongInfo {
     pub id: i32,
     pub song_name: String,
@@ -113,14 +113,41 @@ pub struct SongInfo {
     pub song_path: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, JsObject)]
 pub struct LyricItem {
     pub time: f32,
     pub duration: f32,
     pub text: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+/// The editable tags of one file, as the metadata editor reads them.
+#[derive(Debug, Clone, Default, PartialEq, JsObject)]
+pub struct EditorMetadata {
+    pub title: String,
+    pub artist: String,
+    pub album: String,
+    pub cover: String,
+    pub lyrics: String,
+}
+
+/// Playback as the audio worker reports it, for the transport and the error
+/// bar. `position` and `spectrum` travel on signals of their own: they change
+/// ten times a second and nothing else does.
+#[derive(Clone, Debug, Default, PartialEq, JsObject)]
+pub struct PlaybackStatus {
+    pub paused: bool,
+    pub duration: f32,
+    pub error: String,
+    /// How many tracks have played to their end since the app started. The
+    /// page advances to the next track when this changes, instead of guessing
+    /// from the position: a seek that is still settling can leave the position
+    /// beyond a new track's duration for a moment.
+    pub completed: u32,
+}
+
+/// One snapshot of the audio worker: the UI's signals, plus the position and
+/// the spectrum, for tests and diagnostics that need the values at once.
+#[derive(Debug, Clone, PartialEq, JsObject)]
 pub struct PlaybackState {
     pub position: f32,
     pub duration: f32,
@@ -128,6 +155,8 @@ pub struct PlaybackState {
     pub volume: f32,
     pub error: String,
     pub spectrum: Vec<f32>,
+    /// See [`PlaybackStatus::completed`].
+    pub completed: u32,
 }
 
 /// Rust-backed music library, tag reader and rodio audio engine.
@@ -168,7 +197,7 @@ impl Music {
         )
     }
     /// Scan one directory for supported music files and read their Lofty tags.
-    pub async fn scan(directory: String) -> String {
+    pub async fn scan(directory: String) -> Vec<SongInfo> {
         let started_at = Instant::now();
         log::info!("scanning music directory: {directory}");
         let songs = library::scan(Path::new(&directory));
@@ -182,10 +211,7 @@ impl Music {
         } else {
             log::info!("found {} songs in {directory}", songs.len());
         }
-        serde_json::to_string(&songs).unwrap_or_else(|error| {
-            log::error!("failed to serialize scanned songs: {error}");
-            "[]".into()
-        })
+        songs
     }
 
     /// Record how long it took the initial window to become visible.
@@ -194,9 +220,8 @@ impl Music {
     }
 
     /// Read embedded lyrics from an audio file and parse LRC timestamps.
-    pub async fn lyrics(path: String) -> String {
-        serde_json::to_string(&library::read_lyrics(Path::new(&path)))
-            .unwrap_or_else(|_| "[]".into())
+    pub async fn lyrics(path: String) -> Vec<LyricItem> {
+        library::read_lyrics(Path::new(&path))
     }
 
     /// Return the embedded album art as a PNG data URL, or an empty string.
@@ -204,8 +229,8 @@ impl Music {
         library::cover_data_url(Path::new(&path))
     }
 
-    /// Read the editable text tags from an audio file as JSON.
-    pub async fn editor_metadata(path: String) -> String {
+    /// Read the editable text tags from an audio file.
+    pub async fn editor_metadata(path: String) -> EditorMetadata {
         library::editor_metadata(Path::new(&path))
     }
 
@@ -351,8 +376,95 @@ impl Music {
         audio::set_spectrum_enabled(enabled);
     }
 
-    /// Current rodio position, duration, pause state, volume and last error.
-    pub fn state() -> String {
-        audio::state()
+    /// One snapshot of the audio worker: position, duration, pause state,
+    /// volume, last error and the spectrum bars. The page reads the signals
+    /// below; this is for tests and diagnostics that want values at once.
+    pub fn state() -> PlaybackState {
+        audio::snapshot()
+    }
+
+    /// The transport the audio worker reports. TSX gets a tracked accessor:
+    /// reading it in JSX re-renders when the pause state, the duration or the
+    /// error changes, and Rust writes it — there is no poll.
+    pub fn status(_cx: &mut ModuleCx) -> Signal<PlaybackStatus> {
+        start_playback_pump();
+        global::<PlaybackStatus>()
+    }
+
+    /// The playback position in seconds, ten times a second, as its own
+    /// signal so a change of it re-renders the progress bar alone.
+    pub fn position(_cx: &mut ModuleCx) -> Signal<f32> {
+        start_playback_pump();
+        global::<f32>()
+    }
+
+    /// The 48 spectrum bars, each between zero and one.
+    pub fn spectrum(_cx: &mut ModuleCx) -> Signal<Vec<f32>> {
+        start_playback_pump();
+        let signal = global::<Vec<f32>>();
+        // The bars are drawn before the pump's first turn: give the page the
+        // flat spectrum of that instant, not an empty row of no height.
+        if signal.with_untracked(Vec::is_empty) {
+            signal.set(audio::spectrum_now());
+        }
+        signal
+    }
+
+    /// Dismiss the audio worker's last error (the error bar was pressed).
+    pub fn clear_error(_cx: &mut ModuleCx) {
+        audio::clear_error();
+        publish_playback();
+    }
+}
+
+/// The playback signals are copied from the audio worker's state while the
+/// engine runs: the worker is not on the engine thread, so it cannot write
+/// them itself, and nothing in JS polls it.
+fn start_playback_pump() {
+    let pump = global::<PlaybackPump>();
+    if pump.get_untracked().running {
+        return;
+    }
+    pump.update(|pump| pump.running = true);
+    spawn(async {
+        loop {
+            timer(PLAYBACK_POLL).await;
+            publish_playback();
+        }
+    });
+}
+
+/// How often the worker's state is copied into the signals: shorter than the
+/// 80 ms at which the worker itself moves, so no move is missed, and a tenth
+/// of the progress bar's motion the display shows.
+const PLAYBACK_POLL: Duration = Duration::from_millis(100);
+
+/// Whether the pump task of this engine started (`global` is one per engine,
+/// so an app opened twice in a test process pumps twice).
+#[derive(Default, Clone, PartialEq)]
+struct PlaybackPump {
+    running: bool,
+}
+
+fn publish_playback() {
+    let state = audio::snapshot();
+    set_if_changed(
+        global::<PlaybackStatus>(),
+        PlaybackStatus {
+            paused: state.paused,
+            duration: state.duration,
+            error: state.error,
+            completed: state.completed,
+        },
+    );
+    set_if_changed(global::<f32>(), state.position);
+    set_if_changed(global::<Vec<f32>>(), state.spectrum);
+}
+
+/// A `global` signal notifies on every write; this one writes only a change,
+/// so a paused player wakes no JS at all.
+fn set_if_changed<T: PartialEq + 'static>(signal: Signal<T>, value: T) {
+    if signal.with_untracked(|current| current != &value) {
+        signal.set(value);
     }
 }
