@@ -86,8 +86,9 @@ public static class NativeWindowConstraintsProbe {
 }
 '@
 
-$appDirectory = '.nsh/out/Zeedle'
-$executable = Join-Path $appDirectory 'Zeedle.exe'
+$appName = (Get-Content nsh.json -Raw | ConvertFrom-Json).name
+$appDirectory = ".nsh/out/$appName"
+$executable = Join-Path $appDirectory "$appName.exe"
 if (!(Test-Path -LiteralPath $executable)) { throw "Missing packaged executable: $executable" }
 
 $process = Start-Process -FilePath (Resolve-Path -LiteralPath $executable).Path -PassThru

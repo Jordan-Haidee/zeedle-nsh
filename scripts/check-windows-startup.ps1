@@ -47,7 +47,8 @@ public class StartupProbe {
   }
 }
 '@
-$appPath = (Resolve-Path .nsh/out/Zeedle/Zeedle.exe).Path
+$appName = (Get-Content nsh.json -Raw | ConvertFrom-Json).name
+$appPath = (Resolve-Path ".nsh/out/$appName/$appName.exe").Path
 [void][StartupProbe]::SetThreadDpiAwarenessContext([IntPtr](-4))
 $launched = [Diagnostics.Process]::Start($appPath)
 $timer = [Diagnostics.Stopwatch]::StartNew()
@@ -73,7 +74,7 @@ try {
   $dy = [Math]::Abs(($rect.Top+$rect.Bottom)-($info.Work.Top+$info.Work.Bottom))/2
   Start-Sleep -Milliseconds 150
   $hasIcons = [StartupProbe]::HasIcons($handle)
-  $hasEmbeddedIcon = [StartupProbe]::HasEmbeddedIcon((Resolve-Path .nsh/out/Zeedle/Zeedle.exe).Path)
+  $hasEmbeddedIcon = [StartupProbe]::HasEmbeddedIcon((Resolve-Path ".nsh/out/$appName/$appName.exe").Path)
   $track = [StartupProbe]::MinimumTrack($handle)
   $dpi = [StartupProbe]::GetDpiForWindow($handle)
   $client = New-Object StartupProbe+Rect

@@ -3,7 +3,8 @@ set -euo pipefail
 
 minimum_width=$(jq -er '.window.minSize.width' nsh.json)
 minimum_height=$(jq -er '.window.minSize.height' nsh.json)
-executable=.nsh/out/Zeedle/Zeedle
+app_name=$(jq -er '.name' nsh.json)
+executable=".nsh/out/$app_name/$app_name"
 
 minimum_hint_dimensions() {
   sed -nE 's/.*minimum size: ([0-9]+) by ([0-9]+).*/\1 \2/p' <<<"$1"
@@ -36,7 +37,7 @@ geometry=
 hints=
 last_window_diagnostics=
 for _ in $(seq 1 150); do
-  for candidate in $(xwininfo -root -tree 2>/dev/null | awk '/"Zeedle"/ { print $1 }'); do
+  for candidate in $(xwininfo -root -tree 2>/dev/null | awk -v title="\"$app_name\"" 'index($0, title) { print $1 }'); do
     candidate_geometry=$(xwininfo -id "$candidate" 2>/dev/null) || continue
     candidate_hints=$(xprop -id "$candidate" WM_NORMAL_HINTS 2>/dev/null) || continue
     map_state=$(awk '/^[[:space:]]*Map State:/ { print $3; exit }' <<<"$candidate_geometry")

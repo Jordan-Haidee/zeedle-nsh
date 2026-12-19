@@ -131,7 +131,8 @@ jobs:
         shell: pwsh
         run: |
           nsh package App.tsx --target windows
-          $installer = '.nsh/out/Zeedle-setup.exe'
+          $appName = (Get-Content nsh.json -Raw | ConvertFrom-Json).name
+          $installer = ".nsh/out/$appName-setup.exe"
           if (!(Test-Path -LiteralPath $installer)) { throw "Missing NSH installer: $installer" }
           New-Item -ItemType Directory -Force -Path .nsh/out/artifacts | Out-Null
           Copy-Item -LiteralPath $installer -Destination .nsh/out/artifacts/Zeedle-windows-x86_64-setup.exe
@@ -150,7 +151,8 @@ jobs:
           xvfb-run -a nsh package --target linux
           xvfb-run -a bash scripts/check-linux-window-constraints.sh
           mkdir -p .nsh/out/artifacts
-          cp .nsh/out/Zeedle.tar.gz .nsh/out/artifacts/Zeedle-linux-x86_64.tar.gz
+          app_name=$(jq -er '.name' nsh.json)
+          cp ".nsh/out/$app_name.tar.gz" .nsh/out/artifacts/Zeedle-linux-x86_64.tar.gz
 
       - name: Package macOS app
         if: runner.os == 'macOS'
@@ -178,6 +180,6 @@ jobs:
         with:
           name: packages-macos
           path: |
-            .nsh/out/Zeedle.app
+            .nsh/out/*.app
           if-no-files-found: error
           compression-level: 0

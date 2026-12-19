@@ -133,7 +133,8 @@ jobs:
           nsh package App.tsx --target windows
           ./scripts/check-windows-window-constraints.ps1
           ./scripts/check-windows-startup.ps1
-          $installer = '.nsh/out/Zeedle-setup.exe'
+          $appName = (Get-Content nsh.json -Raw | ConvertFrom-Json).name
+          $installer = ".nsh/out/$appName-setup.exe"
           if (!(Test-Path -LiteralPath $installer)) { throw "Missing NSH installer: $installer" }
           Copy-Item -LiteralPath $installer -Destination "Zeedle-$env:GITHUB_REF_NAME-windows-${{ matrix.arch }}-setup.exe"
 
@@ -143,14 +144,16 @@ jobs:
         run: |
           xvfb-run -a nsh package --target linux
           xvfb-run -a bash scripts/check-linux-window-constraints.sh
-          cp .nsh/out/Zeedle.tar.gz "Zeedle-${GITHUB_REF_NAME}-linux-${{ matrix.arch }}.tar.gz"
+          app_name=$(jq -er '.name' nsh.json)
+          cp ".nsh/out/$app_name.tar.gz" "Zeedle-${GITHUB_REF_NAME}-linux-${{ matrix.arch }}.tar.gz"
 
       - name: Package macOS app
         if: runner.os == 'macOS'
         shell: bash
         run: |
           nsh package --target macos --sign -
-          app=".nsh/out/Zeedle.app"
+          app_name=$(jq -er '.name' nsh.json)
+          app=".nsh/out/$app_name.app"
           test -d "$app"
           ditto -c -k --sequesterRsrc --keepParent "$app" \
             "Zeedle-${GITHUB_REF_NAME}-macos-${{ matrix.arch }}.app.zip"
@@ -177,7 +180,7 @@ jobs:
         with:
           name: Zeedle-${{ github.ref_name }}-macos-${{ matrix.arch }}
           path: |
-            .nsh/out/Zeedle.app
+            .nsh/out/*.app
             Zeedle-${{ github.ref_name }}-macos-${{ matrix.arch }}.app.zip
           if-no-files-found: error
           compression-level: 0
