@@ -5,6 +5,10 @@ minimum_width=$(jq -er '.window.minSize.width' nsh.json)
 minimum_height=$(jq -er '.window.minSize.height' nsh.json)
 app_name=$(jq -er '.name' nsh.json)
 executable=".nsh/out/$app_name/$app_name"
+if [[ ! -x "$executable" ]]; then
+  # The packaged binary's file name can differ from the app name (a slug).
+  executable=$(find ".nsh/out/$app_name" -maxdepth 1 -type f -perm -u+x 2>/dev/null | head -n 1)
+fi
 
 minimum_hint_dimensions() {
   sed -nE 's/.*minimum size: ([0-9]+) by ([0-9]+).*/\1 \2/p' <<<"$1"
