@@ -31,7 +31,7 @@ Zeedle 是一款轻量级桌面音乐播放器，专注于本地音乐库。本�
 
 ## 开发环境
 
-Zeedle 使用 NSH 0.6.1 和 Rust 构建原生音频后端。Bun 用于运行 TypeScript 格式化、静态检查和辅助脚本。请为你的平台安装以下工具，然后克隆仓库。
+Zeedle 使用 NSH 0.10.1 和 Rust 构建原生音频后端。Bun 用于运行 TypeScript 格式化、静态检查和辅助脚本。请为你的平台安装以下工具，然后克隆仓库。
 
 ### Windows
 
@@ -47,7 +47,7 @@ Zeedle 使用 NSH 0.6.1 和 Rust 构建原生音频后端。Bun 用于运行 Typ
 3. [NSH CLI](https://nsh.dev/docs/installation/)，使用本仓库 CI 固定的版本：
 
    ```powershell
-   $env:NSH_VERSION = 'v0.9.0'
+   $env:NSH_VERSION = 'v0.10.1'
    irm https://nsh.dev/install.ps1 | iex
    ```
 
@@ -63,7 +63,7 @@ Zeedle 使用 NSH 0.6.1 和 Rust 构建原生音频后端。Bun 用于运行 Typ
 安装 Git、通过 [rustup](https://www.rust-lang.org/tools/install) 安装 Rust（`rust-toolchain.toml` 固定的 nightly），以及 [Bun](https://bun.com/docs/installation)。然后通过官方安装脚本安装本仓库所用的 NSH 版本：
 
 ```sh
-export NSH_VERSION=v0.9.0
+export NSH_VERSION=v0.10.1
 curl -fsSL https://nsh.dev/install.sh | sh
 ```
 
@@ -85,7 +85,7 @@ Git hook 会在每次提交前检查暂存的 TS/TSX 文件格式和静态检查
 检查已安装的工具和源码：
 
 ```sh
-nsh --version # 应为 0.6.1
+nsh --version # 应为 0.10.1
 rustc --version
 bun --version
 bun run fmt:check
@@ -128,7 +128,7 @@ bun run scripts/check-tailwind-lsp.ts
 
 便携版目前支持 Windows x64、Linux x64 和 Apple Silicon macOS。Release workflow 会在对应原生平台上打包应用、截取曲库、设置和关于页面，并在三个平台任务全部通过后发布。
 
-安装 NSH 0.6.1 和 Rust 后，可在本地构建：
+安装 NSH 0.10.1 和 Rust 后，可在本地构建：
 
 ```sh
 nsh package --target linux
@@ -168,7 +168,7 @@ powershell -File scripts/check-windows-startup.ps1
 
 ## 界面截图
 
-以下截图使用 Windows 暗色主题，开启频谱显示并收起侧栏。播放相关页面展示“此生不换”正在播放及其进度。
+以下截图使用 Windows 中文界面与暗色主题，开启频谱显示并收起侧栏。播放相关页面展示“Love Story”（Taylor Swift）正在播放及其进度。
 
 ### 音乐曲库
 

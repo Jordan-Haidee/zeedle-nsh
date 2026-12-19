@@ -8,6 +8,7 @@ import {
   Storage,
   View,
   colorScheme,
+  computed,
   keymap,
   setColorScheme,
   signal,
@@ -42,6 +43,8 @@ const contentCornerStyle = {
   borderBottomLeftRadius: 0,
 };
 
+const songCollator = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
+
 function AppWindow() {
   const startupStartedAt = Date.now();
   const config = AppConfig.load();
@@ -59,8 +62,6 @@ function AppWindow() {
   const lyrics = signal<LyricItem[]>([]);
   const art = signal<string | typeof cover>(cover);
   const query = signal("");
-  const search = signal("");
-  const searchResults = signal<SongInfo[]>([]);
   const loading = signal(false);
   const sortField = signal<SortField>(
     config.sortKey === "bySinger"
@@ -137,7 +138,7 @@ function AppWindow() {
   if (config.followSystemTheme) setColorScheme("system");
   else setColorScheme(config.lightUi ? "light" : "dark");
 
-  const displayedSongs = () => {
+  const displayedSongs = computed(() => {
     const items = [...songs()];
     const field = sortField();
     const dir = ascending() ? 1 : -1;
@@ -147,12 +148,12 @@ function AppWindow() {
       return (
         (typeof left === "number" && typeof right === "number"
           ? left - right
-          : String(left).localeCompare(String(right), undefined, { sensitivity: "base" })) * dir
+          : songCollator.compare(String(left), String(right))) * dir
       );
     });
-  };
+  });
 
-  const searchSongs = (rawQuery = search()) => {
+  const searchSongs = (rawQuery = query()) => {
     const term = rawQuery.trim().toLocaleLowerCase();
     if (!term) return [];
     return songs()
@@ -169,10 +170,10 @@ function AppWindow() {
       .map((entry) => entry.song);
   };
 
+  const searchResults = computed(() => searchSongs(query()));
+
   function updateSearch(value: string) {
     query.set(value);
-    search.set(value);
-    searchResults.set(searchSongs(value));
   }
 
   async function refreshSongs(path = directory()) {
@@ -181,7 +182,6 @@ function AppWindow() {
     try {
       const result = await Music.scan(path);
       songs.set(result);
-      searchResults.set(searchSongs(search()));
       directory.set(path);
       const updatedCurrent = result.find((song) => song.songPath === current()?.songPath);
       if (updatedCurrent) current.set(updatedCurrent);
@@ -685,6 +685,7 @@ function AppWindow() {
         each={props.items}
         keyExtractor={(song) => song.songPath}
         estimatedItemSize={30}
+        fadingEdgeLength={12}
         contentOffset={props.gallery ? { x: 0, y: config.galleryViewportY } : undefined}
         onScroll={
           props.gallery ? (event) => galleryViewportY.set(Math.max(0, event.offset.y)) : undefined
@@ -874,14 +875,14 @@ function AppWindow() {
             ) : null}
           </View>
         </View>
-        {search() ? (
+        {query() ? (
           <View class="h-6.5 justify-center px-3">
             <Text style={textStyle(12, mutedColor())}>
               {t("{count} results found").replace("{count}", String(searchResults().length))}
             </Text>
           </View>
         ) : null}
-        {search() ? (
+        {query() ? (
           <SongRows items={searchResults()} />
         ) : (
           <View class="flex-1 items-center justify-center gap-2">
@@ -955,6 +956,7 @@ function AppWindow() {
             each={lyrics()}
             keyExtractor={(line, index) => `${line.time}:${index}`}
             estimatedItemSize={40}
+            fadingEdgeLength={12}
             initialScrollIndex={initialLyricIndex()}
             onScroll={(event) => observeLyricsScroll(event.offset.y)}
             onScrollDragStart={noteManualLyricsScroll}
@@ -1021,7 +1023,12 @@ function AppWindow() {
 
     return (
       <View testID="screen-3" class="flex-1 min-h-0">
-        <Scroll testID="settings-scroll" class="flex-1" contentClass="p-6 gap-5">
+        <Scroll
+          testID="settings-scroll"
+          fadingEdgeLength={12}
+          class="flex-1"
+          contentClass="p-6 gap-5"
+        >
           <View class={cardClass}>
             <Text style={textStyle(12, mutedColor(), "600")}>{t("Playback")}</Text>
             <View class="h-px bg-divider" />
@@ -1121,7 +1128,7 @@ function AppWindow() {
       <View testID="screen-4" class="flex-1 items-center justify-center gap-2.5">
         <Image src={cover} style={{ width: 120, height: 120 }} />
         <Text numberOfLines={2} style={{ ...textStyle(14, textColor()), textAlign: "center" }}>
-          {`Zeedle\n${t("Music at the speed of a blink, designed for pure simplicity")}`}
+          {`Zeedle NSH\n${t("Music at the speed of a blink, designed for pure simplicity")}`}
         </Text>
         <View
           style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4 }}
@@ -1304,7 +1311,7 @@ function AppWindow() {
           <View class="mr-1.5 size-4.5 overflow-hidden rounded">
             <Image src={cover} class="size-4.5" />
           </View>
-          <Text style={textStyle(13, textColor(), "600")}>Zeedle</Text>
+          <Text style={textStyle(13, textColor(), "600")}>Zeedle NSH</Text>
           <View class="flex-1" />
           <View
             testID="theme-toggle"
@@ -1500,7 +1507,7 @@ function AppWindow() {
               </View>
               <View class="min-w-0 flex-1 gap-1.5 rounded-lg border border-border bg-panel px-2.5 pt-2 pb-2.5">
                 <Text style={textStyle(14, textColor(), "600")}>{t("Lyrics")}</Text>
-                <Scroll class="-mt-px h-25 min-h-25 rounded bg-raised p-2">
+                <Scroll fadingEdgeLength={12} class="-mt-px h-25 min-h-25 rounded bg-raised p-2">
                   {(editLyricsPreview() || t("No embedded lyrics")).split(/\r?\n/).map((line) => (
                     <Text
                       numberOfLines={1}
@@ -1581,7 +1588,7 @@ export function App() {
   return (
     <Window
       id="main"
-      title="Zeedle"
+      title="Zeedle NSH"
       titleBar={{ style: "hidden", height: 40 }}
       minSize={{ width: 850, height: 500 }}
       maxSize={null}

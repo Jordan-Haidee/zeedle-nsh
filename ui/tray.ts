@@ -12,7 +12,7 @@ export function createTrayOptions(
   };
 
   return {
-    tooltip: "Zeedle",
+    tooltip: "Zeedle NSH",
     onClick: showWindow,
     menu: [
       { label: translate("Show window"), onSelect: showWindow },

@@ -31,7 +31,7 @@ Zeedle is a lightweight desktop music player focused on your local library. This
 
 ## Development setup
 
-Zeedle uses NSH 0.6.1 and Rust for its native audio backend. Bun runs the TypeScript formatter, linter and helper scripts. Install the tools below for your platform, then clone this repository.
+Zeedle uses NSH 0.10.1 and Rust for its native audio backend. Bun runs the TypeScript formatter, linter and helper scripts. Install the tools below for your platform, then clone this repository.
 
 ### Windows
 
@@ -47,7 +47,7 @@ Use Windows 10 version 1809 or later. Install:
 3. The [NSH CLI](https://nsh.dev/docs/installation/), pinned to the version used by this repository's CI:
 
    ```powershell
-   $env:NSH_VERSION = 'v0.9.0'
+   $env:NSH_VERSION = 'v0.10.1'
    irm https://nsh.dev/install.ps1 | iex
    ```
 
@@ -63,7 +63,7 @@ Use Windows 10 version 1809 or later. Install:
 Install Git, Rust via [rustup](https://www.rust-lang.org/tools/install) (the pinned nightly of `rust-toolchain.toml`), and [Bun](https://bun.com/docs/installation). Install the repository's NSH version with the official installer:
 
 ```sh
-export NSH_VERSION=v0.9.0
+export NSH_VERSION=v0.10.1
 curl -fsSL https://nsh.dev/install.sh | sh
 ```
 
@@ -85,7 +85,7 @@ The Git hook checks staged TS/TSX formatting and lint, then runs `nsh check` bef
 Check the installed tools and source:
 
 ```sh
-nsh --version # expected: 0.6.1
+nsh --version # expected: 0.10.1
 rustc --version
 bun --version
 bun run fmt:check
@@ -128,7 +128,7 @@ Playback integration tests use songs from the default Music folder, including **
 
 Portable releases currently target Windows x64, Linux x64 and Apple Silicon macOS. The release workflow runs on each native platform, packages the app, captures its library, settings and About pages, and publishes only when all three jobs pass.
 
-Build locally with NSH 0.6.1 and Rust:
+Build locally with NSH 0.10.1 and Rust:
 
 ```sh
 nsh package --target linux
