@@ -76,11 +76,10 @@ From PowerShell, or the terminal for your platform:
 ```sh
 git clone https://github.com/Jordan-Haidee/zeedle-nsh.git
 cd zeedle-nsh
-bun install --frozen-lockfile
 git config core.hooksPath .githooks
 ```
 
-The Git hook checks staged TS/TSX formatting and lint, then runs `nsh check` before each commit. Configure the hook once for each clone. `bun install` installs the project's local Oxfmt and Oxlint tools; Node.js is not required for them.
+The Git hook checks staged TS/TSX formatting and lint with Bun's built-in tools, then runs `nsh check` and the TypeScript type check before each commit. Configure the hook once for each clone. Bun 1.5's formatter, linter and type checker need no Node.js.
 
 Check the installed tools and source:
 
@@ -88,9 +87,10 @@ Check the installed tools and source:
 nsh --version # expected: 0.10.1
 rustc --version
 bun --version
+nsh check -v
 bun run fmt:check
 bun run lint
-nsh check -v
+bun run typecheck
 ```
 
 ## Build and run

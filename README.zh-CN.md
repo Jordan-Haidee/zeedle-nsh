@@ -76,11 +76,10 @@ curl -fsSL https://nsh.dev/install.sh | sh
 ```sh
 git clone https://github.com/Jordan-Haidee/zeedle-nsh.git
 cd zeedle-nsh
-bun install --frozen-lockfile
 git config core.hooksPath .githooks
 ```
 
-Git hook 会在每次提交前检查暂存的 TS/TSX 文件格式和静态检查，并运行 `nsh check`。每个克隆仓库只需配置一次。`bun install` 会安装项目使用的 Oxfmt 和 Oxlint；运行它们不需要 Node.js。
+Git hook 会在每次提交前用 Bun 内置工具检查暂存的 TS/TSX 文件格式和静态检查，然后运行 `nsh check` 和 TypeScript 类型检查。每个克隆仓库只需配置一次。Bun 1.5 的格式化、静态检查和类型检查工具都不需要 Node.js。
 
 检查已安装的工具和源码：
 
@@ -88,9 +87,10 @@ Git hook 会在每次提交前检查暂存的 TS/TSX 文件格式和静态检查
 nsh --version # 应为 0.10.1
 rustc --version
 bun --version
+nsh check -v
 bun run fmt:check
 bun run lint
-nsh check -v
+bun run typecheck
 ```
 
 ## 构建和运行

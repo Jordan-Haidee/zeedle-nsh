@@ -9,9 +9,10 @@
 - `nsh run` starts the app with hot reload.
 - `nsh check -v` checks the TSX app and Rust crate; `nsh test App.test.tsx` runs app behavior tests.
 - `rust-toolchain.toml` pins the nightly that `.cargo/config.toml`'s build options need (parallel rustc frontend, line-table debug info, no incremental cache); rustup installs it on the first build. Cranelift is off on purpose: this dependency tree does not link or run under it. See `docs/nsh-0.9.0-migration.md`.
-- `bun run fmt` formats all TypeScript and TSX files with Oxfmt; `bun run fmt:check` checks formatting without changing files.
-- `bun run lint` lints TypeScript and TSX files with Oxlint.
-- The repository pre-commit hook checks formatting and lint for staged TypeScript/TSX files, then runs `nsh check`. Enable it once per clone with `git config core.hooksPath .githooks`.
+- `bun run fmt` formats all TypeScript and TSX files with Bun's built-in formatter; `bun run fmt:check` checks formatting without changing files.
+- `bun run lint` lints TypeScript and TSX files with Bun's built-in linter.
+- `bun run typecheck` type checks the TypeScript project with Bun's built-in checker (`bun check`); run `nsh check` first in a fresh clone so `.nsh/types` exists.
+- The repository pre-commit hook checks formatting and lint for staged TypeScript/TSX files, then runs `nsh check` and `bun check`. Enable it once per clone with `git config core.hooksPath .githooks`.
 - `bun run scripts/check-tailwind-lsp.ts` runs the Tailwind language server over all project TS/TSX using the repository-owned `tailwind-lsp.config.json` rules.
 - `bun run scripts/test_config_persistence.ts` runs the isolated config-persistence integration test and its temporary WAV fixture.
 - `cargo test --locked` runs Rust tests; `cargo fmt --check` checks Rust formatting.

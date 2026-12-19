@@ -1,13 +1,10 @@
 {
   "private": true,
   "scripts": {
-    "fmt": "oxfmt --write \"**/*.ts\" \"**/*.tsx\"",
-    "fmt:check": "oxfmt --check \"**/*.ts\" \"**/*.tsx\"",
-    "lint": "oxlint --deny-warnings .",
+    "fmt": "bun fmt --no-script \"**/*.ts\" \"**/*.tsx\"",
+    "fmt:check": "bun fmt --check --no-script \"**/*.ts\" \"**/*.tsx\"",
+    "lint": "bun lint --no-script --max-warnings=0 .",
+    "typecheck": "bun check",
     "precommit": "bun run scripts/pre-commit.ts"
-  },
-  "devDependencies": {
-    "oxfmt": "^0.79.0",
-    "oxlint": "^1.94.0"
   }
 }

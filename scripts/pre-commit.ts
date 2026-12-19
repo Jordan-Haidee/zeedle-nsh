@@ -20,8 +20,9 @@ const files: string[] = (staged.stdout as string)
   .filter((file: string) => /\.(?:ts|tsx)$/i.test(file));
 
 if (files.length > 0) {
-  run("bun", ["x", "oxfmt", "--check", ...files]);
-  run("bun", ["x", "oxlint", "--deny-warnings", ...files]);
+  run("bun", ["fmt", "--check", "--no-script", ...files]);
+  run("bun", ["lint", "--no-script", "--max-warnings=0", ...files]);
 }
 
 run("nsh", ["check"]);
+run("bun", ["check"]);

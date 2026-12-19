@@ -39,5 +39,5 @@ tray tooltip now say "Zeedle NSH".
 ## Verification
 
 `nsh check`, `nsh build`, `cargo test --locked`, `cargo fmt --check`,
-`bun run fmt:check`, `bun run lint`, `nsh test App.test.tsx` (26) and
+`bun run fmt:check`, `bun run lint`, `bun run typecheck`, `nsh test App.test.tsx` (26) and
 `nsh test ui/playback.test.ts` (4) pass.

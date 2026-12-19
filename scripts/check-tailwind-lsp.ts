@@ -228,7 +228,9 @@ for (const [uri, items] of diagnosticsByUri) {
 }
 
 send({ jsonrpc: "2.0", id: 2, method: "shutdown", params: {} });
-while ((await nextMessage()).id !== 2) {}
+while ((await nextMessage()).id !== 2) {
+  // Wait for the shutdown reply.
+}
 send({ jsonrpc: "2.0", method: "exit", params: {} });
 await new Promise((resolve) => server.once("exit", resolve));
 

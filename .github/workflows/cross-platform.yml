@@ -30,6 +30,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+
       # `rust-toolchain.toml` pins the nightly `.cargo/config.toml`'s
       # `--jobs-frontend` flag needs; the action installs exactly that one.
       - uses: dtolnay/rust-toolchain@master
@@ -99,6 +103,12 @@ jobs:
 
       - name: Check TSX UI
         run: nsh check -v
+
+      - name: Check TypeScript
+        run: |
+          bun run fmt:check
+          bun run lint
+          bun run typecheck
 
       - name: Test playback selection
         if: runner.os != 'Linux'
