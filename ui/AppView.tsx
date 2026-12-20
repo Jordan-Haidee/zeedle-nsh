@@ -1157,7 +1157,7 @@ function AppWindow() {
         </View>
         <Text numberOfLines={2} style={{ ...textStyle(14, textColor()), textAlign: "center" }}>
           {t("Author:")} Jordan Haidee{"\n"}
-          {t("Version:")} 0.3.1
+          {t("Version:")} 0.3.2
         </Text>
         <View
           role="link"
