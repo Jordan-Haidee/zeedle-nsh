@@ -31,11 +31,12 @@ and its [upgrade guide](https://nsh.dev/releases/upgrade).
 ## Kept identifiers
 
 The app id (`dev.zeedle.music-player`), the config path (`~/.config/zeedle`)
-and the crate name (`nsh-app-zeedle-nsh`) stay as they are, so an update keeps
+and the crate name (`zeedle-nsh`) stay as they are, so an update keeps
 the app's data and install identity. The names shown to users now say
 "Zeedle NSH": the window title, the title bar, the About page, the tray
-tooltip, and `nsh.json`'s app name, which names the package, executable and
-installer.
+tooltip, and `nsh.json`'s app name, which names the package and installer
+(`scripts/package-windows.ps1` renames the Windows executable to
+`zeedle-nsh.exe`).
 
 ## Verification
 

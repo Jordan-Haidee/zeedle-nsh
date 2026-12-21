@@ -136,7 +136,7 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          nsh package App.tsx --target windows
+          ./scripts/package-windows.ps1
           ./scripts/check-windows-window-constraints.ps1
           ./scripts/check-windows-startup.ps1
           $appName = (Get-Content nsh.json -Raw | ConvertFrom-Json).name

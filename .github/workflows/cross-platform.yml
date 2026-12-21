@@ -137,7 +137,7 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          nsh package App.tsx --target windows
+          ./scripts/package-windows.ps1
           $appName = (Get-Content nsh.json -Raw | ConvertFrom-Json).name
           $installer = ".nsh/out/$appName-setup.exe"
           if (!(Test-Path -LiteralPath $installer)) { throw "Missing NSH installer: $installer" }
