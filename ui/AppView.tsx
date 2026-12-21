@@ -1042,7 +1042,7 @@ function AppWindow() {
                 </View>
                 <View
                   onPress={() => void chooseDirectory()}
-                  class="h-8 flex-row items-center justify-center rounded bg-button px-3"
+                  class="h-8 flex-row items-center justify-center rounded border border-input-border bg-button px-3 transition-colors duration-120 ease-out hover:bg-hover active:bg-pressed motion-reduce:transition-none"
                 >
                   <Text style={textStyle(14, textColor(), "500")}>{t("Browse…")}</Text>
                 </View>
