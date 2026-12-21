@@ -142,7 +142,7 @@ jobs:
           $appName = (Get-Content nsh.json -Raw | ConvertFrom-Json).name
           $installer = ".nsh/out/$appName-setup.exe"
           if (!(Test-Path -LiteralPath $installer)) { throw "Missing NSH installer: $installer" }
-          Copy-Item -LiteralPath $installer -Destination "Zeedle-$env:GITHUB_REF_NAME-windows-${{ matrix.arch }}-setup.exe"
+          Copy-Item -LiteralPath $installer -Destination "zeedle-nsh-$env:GITHUB_REF_NAME-windows-${{ matrix.arch }}-setup.exe"
 
       - name: Package Linux app
         if: runner.os == 'Linux'
@@ -151,7 +151,7 @@ jobs:
           xvfb-run -a nsh package --target linux
           xvfb-run -a bash scripts/check-linux-window-constraints.sh
           app_name=$(jq -er '.name' nsh.json)
-          cp ".nsh/out/$app_name.tar.gz" "Zeedle-${GITHUB_REF_NAME}-linux-${{ matrix.arch }}.tar.gz"
+          cp ".nsh/out/$app_name.tar.gz" "zeedle-nsh-${GITHUB_REF_NAME}-linux-${{ matrix.arch }}.tar.gz"
 
       - name: Package macOS app
         if: runner.os == 'macOS'
@@ -162,32 +162,32 @@ jobs:
           app=".nsh/out/$app_name.app"
           test -d "$app"
           ditto -c -k --sequesterRsrc --keepParent "$app" \
-            "Zeedle-${GITHUB_REF_NAME}-macos-${{ matrix.arch }}.app.zip"
+            "zeedle-nsh-${GITHUB_REF_NAME}-macos-${{ matrix.arch }}.app.zip"
 
       - name: Upload Windows installer
         if: runner.os == 'Windows'
         uses: actions/upload-artifact@v4
         with:
-          name: Zeedle-${{ github.ref_name }}-windows-${{ matrix.arch }}
-          path: Zeedle-${{ github.ref_name }}-windows-${{ matrix.arch }}-setup.exe
+          name: zeedle-nsh-${{ github.ref_name }}-windows-${{ matrix.arch }}
+          path: zeedle-nsh-${{ github.ref_name }}-windows-${{ matrix.arch }}-setup.exe
           if-no-files-found: error
 
       - name: Upload Linux tarball
         if: runner.os == 'Linux'
         uses: actions/upload-artifact@v4
         with:
-          name: Zeedle-${{ github.ref_name }}-linux-${{ matrix.arch }}
-          path: Zeedle-${{ github.ref_name }}-linux-${{ matrix.arch }}.tar.gz
+          name: zeedle-nsh-${{ github.ref_name }}-linux-${{ matrix.arch }}
+          path: zeedle-nsh-${{ github.ref_name }}-linux-${{ matrix.arch }}.tar.gz
           if-no-files-found: error
 
       - name: Upload macOS app bundle and release archive
         if: runner.os == 'macOS'
         uses: actions/upload-artifact@v4
         with:
-          name: Zeedle-${{ github.ref_name }}-macos-${{ matrix.arch }}
+          name: zeedle-nsh-${{ github.ref_name }}-macos-${{ matrix.arch }}
           path: |
             .nsh/out/*.app
-            Zeedle-${{ github.ref_name }}-macos-${{ matrix.arch }}.app.zip
+            zeedle-nsh-${{ github.ref_name }}-macos-${{ matrix.arch }}.app.zip
           if-no-files-found: error
           compression-level: 0
 
@@ -202,16 +202,16 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: dist
-          pattern: Zeedle-${{ github.ref_name }}-*
+          pattern: zeedle-nsh-${{ github.ref_name }}-*
           merge-multiple: false
 
       - name: Verify release assets
         shell: bash
         run: |
           expected=(
-            "Zeedle-${GITHUB_REF_NAME}-windows-x86_64-setup.exe"
-            "Zeedle-${GITHUB_REF_NAME}-linux-x86_64.tar.gz"
-            "Zeedle-${GITHUB_REF_NAME}-macos-aarch64.app.zip"
+            "zeedle-nsh-${GITHUB_REF_NAME}-windows-x86_64-setup.exe"
+            "zeedle-nsh-${GITHUB_REF_NAME}-linux-x86_64.tar.gz"
+            "zeedle-nsh-${GITHUB_REF_NAME}-macos-aarch64.app.zip"
           )
           assets=()
           for asset in "${expected[@]}"; do
