@@ -1,8 +1,8 @@
 {
   "name": "Zeedle NSH",
   "id": "dev.zeedle.music-player",
-  "version": "0.3.5",
-  "build": 8,
+  "version": "0.3.6",
+  "build": 9,
   "theme": "theme.json",
   "icon": "assets/cover.png",
   "window": {

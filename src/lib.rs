@@ -42,9 +42,64 @@ mod timing_tests {
     }
 }
 
+/// Keeps one copy of the app running: a second launch exits, as the sibling
+/// Slint app's `single-instance` check does.
+#[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
+mod single_instance_guard {
+    use std::sync::OnceLock;
+
+    static INSTANCE: OnceLock<single_instance::SingleInstance> = OnceLock::new();
+
+    /// Enforces one instance in the packaged app only: tests and `nsh run`
+    /// open several app engines in one process (or run in the test host), and
+    /// must not exit each other.
+    pub fn enforce() {
+        if !is_packaged_app() {
+            return;
+        }
+        let instance = INSTANCE.get_or_init(|| {
+            single_instance::SingleInstance::new("Zeedle NSH")
+                .expect("create the single-instance lock")
+        });
+        if !instance.is_single() {
+            log::warn!("Zeedle NSH can only run one instance");
+            std::process::exit(0);
+        }
+    }
+
+    fn is_packaged_app() -> bool {
+        std::env::current_exe()
+            .ok()
+            .and_then(|path| {
+                path.file_stem()
+                    .map(|stem| stem.to_string_lossy().into_owned())
+            })
+            .is_some_and(|stem| is_app_executable(&stem))
+    }
+
+    fn is_app_executable(stem: &str) -> bool {
+        stem.eq_ignore_ascii_case("zeedle-nsh") || stem.eq_ignore_ascii_case("Zeedle NSH")
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::is_app_executable;
+
+        #[test]
+        fn only_the_packaged_app_executable_is_recognized() {
+            assert!(is_app_executable("zeedle-nsh"));
+            assert!(is_app_executable("Zeedle NSH"));
+            assert!(!is_app_executable("nsh-windows-host"));
+            assert!(!is_app_executable("nsh_app_nsh_app_zeedle_nsh_test"));
+        }
+    }
+}
+
 #[native_module("zeedle-nsh/native")]
 fn native(registry: &mut Registry) {
     logger::init_default_logger(None);
+    #[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
+    single_instance_guard::enforce();
     registry.module::<Music>();
     registry.module::<AppConfig>();
 }
