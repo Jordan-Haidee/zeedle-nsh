@@ -48,7 +48,10 @@ public class StartupProbe {
 }
 '@
 $appName = (Get-Content nsh.json -Raw | ConvertFrom-Json).name
-$appPath = (Resolve-Path ".nsh/out/$appName/$appName.exe").Path
+# The package renames the runner to its executable name, so take it from the directory.
+$executable = Get-ChildItem -LiteralPath ".nsh/out/$appName" -Filter *.exe -File | Select-Object -First 1
+if (!$executable) { throw "Missing packaged executable in .nsh/out/$appName" }
+$appPath = $executable.FullName
 [void][StartupProbe]::SetThreadDpiAwarenessContext([IntPtr](-4))
 $launched = [Diagnostics.Process]::Start($appPath)
 $timer = [Diagnostics.Stopwatch]::StartNew()
@@ -74,7 +77,7 @@ try {
   $dy = [Math]::Abs(($rect.Top+$rect.Bottom)-($info.Work.Top+$info.Work.Bottom))/2
   Start-Sleep -Milliseconds 150
   $hasIcons = [StartupProbe]::HasIcons($handle)
-  $hasEmbeddedIcon = [StartupProbe]::HasEmbeddedIcon((Resolve-Path ".nsh/out/$appName/$appName.exe").Path)
+  $hasEmbeddedIcon = [StartupProbe]::HasEmbeddedIcon($appPath)
   $track = [StartupProbe]::MinimumTrack($handle)
   $dpi = [StartupProbe]::GetDpiForWindow($handle)
   $client = New-Object StartupProbe+Rect
