@@ -35,7 +35,7 @@ export function ProgressSlider(props: ProgressSliderProps) {
       class="-my-2.5 h-6 w-full"
       trackClass="h-6 justify-center bg-transparent"
       indicatorClass="h-1 bg-track"
-      rangeClass="h-0.75 bg-primary"
+      rangeClass="h-1 bg-primary"
       thumbClass="size-5 rounded-full border-[3px] border-track-thumb-border bg-primary"
       renderThumb={() => <ProgressThumbTime position={props.position} />}
     />
