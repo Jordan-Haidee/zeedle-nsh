@@ -509,6 +509,10 @@ test("the About page shows the NSH browser link", async () => {
   await app.press("id:nav-4");
   await app.waitFor("text:NSH");
   expect(app.shows("id:about-nsh-link")).toBe(true);
+  // The version comes from nsh.json via appInfo(), so the About page always
+  // shows a semver rather than a copy that can drift.
+  const versionText = app.texts().find((text) => text.includes("Version:"));
+  expect(versionText).toMatch(/Version:\s*\d+\.\d+\.\d+/);
 });
 
 test("clicking the progress bar seeks the playing song", async () => {

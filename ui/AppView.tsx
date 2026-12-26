@@ -1,4 +1,5 @@
 import {
+  appInfo,
   cleanup,
   effect,
   Image,
@@ -1130,7 +1131,7 @@ function AppWindow() {
         </View>
         <Text numberOfLines={2} style={{ ...textStyle(14, textColor()), textAlign: "center" }}>
           {t("Author:")} Jordan Haidee{"\n"}
-          {t("Version:")} 0.3.7
+          {t("Version:")} {appInfo().version ?? ""}
         </Text>
         <View
           role="link"

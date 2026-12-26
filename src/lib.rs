@@ -40,6 +40,25 @@ mod timing_tests {
         assert!(set.exports.iter().any(|export| export.name == "Music"));
         assert!(set.exports.iter().any(|export| export.name == "AppConfig"));
     }
+
+    #[test]
+    fn manifest_version_matches_cargo_toml_package_version() {
+        // The About page reads the version from `nsh.json` via `appInfo()`;
+        // keep the crate version in step so the two never drift apart.
+        let manifest = include_str!("../nsh.json");
+        let app_version = manifest
+            .lines()
+            .find_map(|line| line.trim().strip_prefix("\"version\": \""))
+            .map(|rest| rest.split('"').next().unwrap())
+            .expect("nsh.json must declare a version");
+        let cargo_toml = include_str!("../Cargo.toml");
+        let package_version = cargo_toml
+            .lines()
+            .find_map(|line| line.trim().strip_prefix("version = \""))
+            .and_then(|rest| rest.strip_suffix('"'))
+            .expect("Cargo.toml must declare a package version");
+        assert_eq!(app_version, package_version);
+    }
 }
 
 /// Keeps one copy of the app running: a second launch exits, as the sibling
