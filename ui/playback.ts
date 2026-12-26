@@ -1,4 +1,4 @@
-import type { PlayMode, SongInfo } from "./types";
+import type { LyricItem, PlayMode, SongInfo } from "./types";
 
 export function selectNextSong(
   songs: SongInfo[],
@@ -40,4 +40,16 @@ export function selectPreviousSong(
   const index = songs.findIndex((song) => song.songPath === currentPath);
   if (index < 0) return songs[songs.length - 1];
   return songs[(index - 1 + songs.length) % songs.length];
+}
+
+/** Last line at or before the playhead, including ties. Rust sorts the timestamps. */
+export function lyricIndexAt(lines: LyricItem[], seconds: number) {
+  let start = 0;
+  let end = lines.length;
+  while (start < end) {
+    const mid = Math.floor((start + end) / 2);
+    if (lines[mid].time <= seconds) start = mid + 1;
+    else end = mid;
+  }
+  return start - 1;
 }

@@ -7,5 +7,5 @@
     "noFallthroughCasesInSwitch": true
   },
   "include": ["**/*.ts", "**/*.tsx"],
-  "exclude": ["docs/nsh-main/**/*"]
+  "exclude": ["docs/nsh-main", "target", "node_modules"]
 }

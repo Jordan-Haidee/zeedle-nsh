@@ -1,5 +1,5 @@
 import { expect, test } from "nsh/test";
-import { selectNextSong, selectPreviousSong } from "./playback";
+import { lyricIndexAt, selectNextSong, selectPreviousSong } from "./playback";
 import type { SongInfo } from "./types";
 
 const songs = ["a", "b", "c"].map((songPath, index) => ({
@@ -34,4 +34,13 @@ test("navigation safely handles an empty library and a one-song shuffle", () => 
   expect(selectNextSong([], null, "inOrder", [], -1)).toBe(null);
   expect(selectPreviousSong([], null, "random", [], -1)).toBe(null);
   expect(selectNextSong(songs.slice(0, 1), "a", "random", [], -1)?.songPath).toBe("a");
+});
+
+test("lyrics follow seeks across duplicate timestamps and the ends of a track", () => {
+  const lines = [1, 2, 2, 5].map((time) => ({ time, duration: 0, text: "line" }));
+  expect(lyricIndexAt([], 0)).toBe(-1);
+  expect(lyricIndexAt(lines, 0.9)).toBe(-1);
+  expect(lyricIndexAt(lines, 2)).toBe(2);
+  expect(lyricIndexAt(lines, 8)).toBe(3);
+  expect(lyricIndexAt(lines, 1.5)).toBe(0);
 });

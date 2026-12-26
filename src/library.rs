@@ -11,7 +11,7 @@ use lofty::{
     tag::{Accessor, ItemKey, Tag, TagExt},
 };
 
-use crate::{EditorMetadata, LyricItem, SongInfo};
+use crate::{EditorMetadata, LyricItem, SongInfo, TrackDetails};
 
 fn meta(path: &Path) -> Option<SongInfo> {
     let tagged = lofty::read_from_path(path).ok()?;
@@ -67,31 +67,19 @@ pub(crate) fn scan(path: &Path) -> Vec<SongInfo> {
     songs
 }
 
-pub(crate) fn read_lyrics(path: &Path) -> Vec<LyricItem> {
-    let embedded = lofty::read_from_path(path)
-        .ok()
-        .and_then(|tagged| {
-            tagged
-                .primary_tag()
-                .and_then(|tag| {
-                    tag.get(ItemKey::UnsyncLyrics)
-                        .or_else(|| tag.get(ItemKey::Lyrics))
-                })
-                .and_then(|item| item.value().text())
-                .map(str::to_owned)
-        })
-        .map(|text| parse_lyrics(&text))
-        .filter(|lyrics| !lyrics.is_empty())
-        .unwrap_or_default();
-    if !embedded.is_empty() {
-        return embedded;
+pub(crate) fn track_details(path: &Path) -> TrackDetails {
+    let metadata = editor_metadata(path);
+    let mut lyrics = parse_lyrics(&metadata.lyrics);
+    if lyrics.is_empty()
+        && let Ok(text) = read_external_lyrics(&path.with_extension("lrc"))
+    {
+        lyrics = parse_lyrics(&text);
     }
-
-    let sidecar_path = path.with_extension("lrc");
-    let Ok(text) = read_external_lyrics(&sidecar_path) else {
-        return Vec::new();
-    };
-    parse_lyrics(&text)
+    TrackDetails {
+        lyrics,
+        cover: metadata.cover,
+        album: metadata.album,
+    }
 }
 
 fn parse_lyrics(text: &str) -> Vec<LyricItem> {
@@ -131,7 +119,7 @@ fn parse_lyrics(text: &str) -> Vec<LyricItem> {
 
 #[cfg(test)]
 mod tests {
-    use super::read_lyrics;
+    use super::track_details;
     use std::{fs, time::SystemTime};
 
     #[test]
@@ -159,7 +147,10 @@ mod tests {
         fs::write(&audio, wav).unwrap();
         fs::write(&lyrics, "[00:01.25]Sidecar lyric\n").unwrap();
 
-        let result = read_lyrics(&audio);
+        let details = track_details(&audio);
+        assert!(details.cover.is_empty());
+        assert!(details.album.is_empty());
+        let result = details.lyrics;
 
         assert_eq!(result.len(), 1);
         assert_eq!(result[0].time, 1.25);
@@ -180,10 +171,7 @@ fn cover_picture(tag: &Tag) -> Option<&Picture> {
         .or_else(|| tag.pictures().first())
 }
 
-pub(crate) fn cover_data_url(path: &Path) -> String {
-    let Ok(tagged) = lofty::read_from_path(path) else {
-        return String::new();
-    };
+fn cover_data_url(tagged: &lofty::file::TaggedFile) -> String {
     let Some(picture) = tagged
         .primary_tag()
         .and_then(cover_picture)
@@ -230,7 +218,7 @@ pub(crate) fn editor_metadata(path: &Path) -> EditorMetadata {
         .and_then(|item| item.value().text())
         .unwrap_or_default()
         .to_owned();
-    let cover = cover_data_url(path);
+    let cover = cover_data_url(&tagged);
     EditorMetadata {
         title,
         artist,

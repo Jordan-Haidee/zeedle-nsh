@@ -16,7 +16,7 @@
 - `bun run scripts/check-tailwind-lsp.ts` runs the Tailwind language server over all project TS/TSX using the repository-owned `tailwind-lsp.config.json` rules.
 - `bun run scripts/test_config_persistence.ts` runs the isolated config-persistence integration test and its temporary WAV fixture.
 - `cargo test --locked` runs Rust tests; `cargo fmt --check` checks Rust formatting.
-- For GUI screenshots, run the app entry through the platform test host, for example `nsh test App.tsx --target windows`, and send `await app.screenshot("target/screen.png")` through stdin. This captures the app surface through NSH; do not capture the shared desktop. If an offscreen renderer is unavailable for a change, record the limitation instead of switching to an on-screen capture.
+- For GUI screenshots, run the app entry through the platform test host, for example `nsh test App.tsx --target windows --headless`, and send `await app.screenshot("target/screen.png")` through stdin. This captures the app surface through NSH; do not capture the shared desktop. If an offscreen renderer is unavailable for a change, record the limitation instead of switching to an on-screen capture.
 - `nsh package App.tsx --target windows` creates the Windows package and, with Inno Setup 6 installed, a `*-setup.exe` installer. Use `nsh package --target linux` or `nsh package --target macos` on the corresponding platform.
 
 ### Offscreen verification only
@@ -29,7 +29,7 @@ await app.waitFor("id:screen-0");
 await app.screenshot("target/gallery-dark.png");
 await app.setColorScheme("light");
 await app.screenshot("target/gallery-light.png");
-'@ | nsh test App.tsx --target windows
+'@ | nsh test App.tsx --target windows --headless
 ```
 
 This captures the app window through the test host; never capture the shared desktop or bring the app to the foreground. Do not use TUI output as a substitute for GUI appearance checks. If the offscreen test host cannot render a change, record the limitation rather than switching to an on-screen capture.

@@ -175,6 +175,14 @@ pub struct LyricItem {
     pub text: String,
 }
 
+/// One read of the current file for playback and system media controls.
+#[derive(Debug, Clone, PartialEq, JsObject)]
+pub struct TrackDetails {
+    pub lyrics: Vec<LyricItem>,
+    pub cover: String,
+    pub album: String,
+}
+
 /// The editable tags of one file, as the metadata editor reads them.
 #[derive(Debug, Clone, Default, PartialEq, JsObject)]
 pub struct EditorMetadata {
@@ -233,9 +241,9 @@ impl Music {
         open::that(url).map_or_else(|error| error.to_string(), |_| String::new())
     }
 
-    /// Set an explicit playback state and acknowledge it after the audio worker applies it.
-    pub async fn set_paused(paused: bool) -> bool {
-        audio::set_paused(paused).await
+    /// Queue a transport command. The status signal reports the worker's actual state.
+    pub fn set_paused(paused: bool) {
+        audio::set_paused(paused);
     }
     /// Color the original Lucide SVG before decoding, avoiding native bitmap tint transforms.
     pub fn transport_icon(name: String, color: String) -> String {
@@ -274,14 +282,9 @@ impl Music {
         log::info!("{}", first_screen_ready_message(elapsed_ms));
     }
 
-    /// Read embedded lyrics from an audio file and parse LRC timestamps.
-    pub async fn lyrics(path: String) -> Vec<LyricItem> {
-        library::read_lyrics(Path::new(&path))
-    }
-
-    /// Return the embedded album art as a PNG data URL, or an empty string.
-    pub async fn cover(path: String) -> String {
-        library::cover_data_url(Path::new(&path))
+    /// Load artwork, album and timed lyrics together.
+    pub async fn track_details(path: String) -> TrackDetails {
+        library::track_details(Path::new(&path))
     }
 
     /// Read the editable text tags from an audio file.
@@ -309,40 +312,6 @@ impl Music {
         )
     }
 
-    /// Show a native picker for an embedded cover upload.
-    pub async fn choose_cover() -> String {
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            rfd::FileDialog::new()
-                .set_title("Choose cover image")
-                .add_filter("Cover images", &["png", "jpg", "jpeg"])
-                .pick_file()
-                .map(|path| path.to_string_lossy().into_owned())
-                .unwrap_or_default()
-        }
-        #[cfg(target_arch = "wasm32")]
-        {
-            String::new()
-        }
-    }
-
-    /// Show a native picker for an LRC upload.
-    pub async fn choose_lyrics() -> String {
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            rfd::FileDialog::new()
-                .set_title("Choose lyrics file")
-                .add_filter("LRC lyrics", &["lrc"])
-                .pick_file()
-                .map(|path| path.to_string_lossy().into_owned())
-                .unwrap_or_default()
-        }
-        #[cfg(target_arch = "wasm32")]
-        {
-            String::new()
-        }
-    }
-
     /// Preview a local PNG or JPEG file as an image data URL.
     pub async fn cover_file(path: String) -> String {
         let Ok(bytes) = std::fs::read(path) else {
@@ -368,22 +337,6 @@ impl Music {
         )
     }
 
-    /// Show a native folder picker. An empty result means it was cancelled.
-    pub async fn choose_directory() -> String {
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            rfd::FileDialog::new()
-                .set_title("Choose music directory")
-                .pick_folder()
-                .map(|path| path.to_string_lossy().into_owned())
-                .unwrap_or_default()
-        }
-        #[cfg(target_arch = "wasm32")]
-        {
-            String::new()
-        }
-    }
-
     /// The default Music directory for this user.
     pub fn default_directory() -> String {
         library::default_music_dir()
@@ -399,12 +352,6 @@ impl Music {
     pub fn load(path: String) {
         log::info!("request to load: {path}");
         audio::play(path, false);
-    }
-
-    /// Toggle playback, starting the selected track when possible.
-    pub fn toggle() {
-        log::info!("request to toggle playback");
-        audio::toggle();
     }
 
     /// Stop playback and clear the active source.

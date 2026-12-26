@@ -24,6 +24,7 @@ Zeedle 是一款轻量级桌面音乐播放器，专注于本地音乐库。本�
 - 浏览和搜索本地 MP3、FLAC、WAV 与 OGG 文件。
 - 显示内嵌歌词或同目录的 LRC 歌词，并可点击歌词行跳转播放位置。
 - 播放音乐时查看实时频谱。
+- 通过系统媒体控件查看歌名、艺人和专辑，控制播放、暂停和停止。
 - 在曲库中编辑歌曲信息、专辑封面和歌词。
 - 选择顺序、单曲循环或随机播放，并使用键盘快捷键控制播放和切歌。顺序播放会按当前曲库排序循环；单曲循环模式下按“下一首”会重播当前歌曲；随机播放会避免连续选中同一首，并可通过上一首/下一首沿随机播放历史前后切换。
 - 关闭窗口后让 Zeedle 继续在系统托盘运行；可以从托盘重新显示窗口、重新扫描曲库或退出程序。
@@ -31,7 +32,7 @@ Zeedle 是一款轻量级桌面音乐播放器，专注于本地音乐库。本�
 
 ## 开发环境
 
-Zeedle 使用 NSH 0.10.1 和 Rust 构建原生音频后端。Bun 用于运行 TypeScript 格式化、静态检查和辅助脚本。请为你的平台安装以下工具，然后克隆仓库。
+Zeedle 使用 NSH 0.11.0 和 Rust 构建原生音频后端。Bun 用于运行 TypeScript 格式化、静态检查和辅助脚本。请为你的平台安装以下工具，然后克隆仓库。
 
 ### Windows
 
@@ -47,7 +48,7 @@ Zeedle 使用 NSH 0.10.1 和 Rust 构建原生音频后端。Bun 用于运行 Ty
 3. [NSH CLI](https://nsh.dev/docs/installation/)，使用本仓库 CI 固定的版本：
 
    ```powershell
-   $env:NSH_VERSION = 'v0.10.1'
+   $env:NSH_VERSION = 'v0.11.0'
    irm https://nsh.dev/install.ps1 | iex
    ```
 
@@ -63,7 +64,7 @@ Zeedle 使用 NSH 0.10.1 和 Rust 构建原生音频后端。Bun 用于运行 Ty
 安装 Git、通过 [rustup](https://www.rust-lang.org/tools/install) 安装 Rust（`rust-toolchain.toml` 固定的 nightly），以及 [Bun](https://bun.com/docs/installation)。然后通过官方安装脚本安装本仓库所用的 NSH 版本：
 
 ```sh
-export NSH_VERSION=v0.10.1
+export NSH_VERSION=v0.11.0
 curl -fsSL https://nsh.dev/install.sh | sh
 ```
 
@@ -84,7 +85,7 @@ Git hook 会在每次提交前用 Bun 内置工具检查暂存的 TS/TSX 文件�
 检查已安装的工具和源码：
 
 ```sh
-nsh --version # 应为 0.10.1
+nsh --version # 应为 0.11.0
 rustc --version
 bun --version
 nsh check -v
@@ -109,7 +110,7 @@ nsh run
 @'
 await app.waitFor("id:screen-0");
 await app.screenshot("target/dev-check.png");
-'@ | nsh test App.tsx --target windows
+'@ | nsh test App.tsx --target windows --headless
 ```
 
 截图由 test host 捕获并保存到被忽略的 `target/` 目录。
@@ -128,7 +129,7 @@ bun run scripts/check-tailwind-lsp.ts
 
 便携版目前支持 Windows x64、Linux x64 和 Apple Silicon macOS。Release workflow 会在对应原生平台上打包应用、截取曲库、设置和关于页面，并在三个平台任务全部通过后发布。
 
-安装 NSH 0.10.1 和 Rust 后，可在本地构建：
+安装 NSH 0.11.0 和 Rust 后，可在本地构建：
 
 ```sh
 nsh package --target linux
@@ -148,10 +149,10 @@ nsh package App.tsx --target windows
 Windows 渲染和启动检查：
 
 ```sh
-nsh test tests/windows-visual.test.tsx --target windows
-nsh test tests/platform-render.test.tsx --target windows
-nsh test tests/platform-render.test.tsx --target linux
-nsh test tests/platform-render.test.tsx --target macos
+nsh test tests/windows-visual.test.tsx --target windows --headless
+nsh test tests/platform-render.test.tsx --target windows --headless
+nsh test tests/platform-render.test.tsx --target linux --headless
+nsh test tests/platform-render.test.tsx --target macos --headless
 powershell -File scripts/check-windows-startup.ps1
 ```
 

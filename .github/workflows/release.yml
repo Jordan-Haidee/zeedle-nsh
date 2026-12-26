@@ -61,19 +61,19 @@ jobs:
             libgtk-4-dev libwebkitgtk-6.0-dev \
             libxkbcommon-dev mold pkg-config x11-utils xvfb
 
-      - name: Install NSH 0.10.1 on Windows x64
+      - name: Install NSH 0.11.0 on Windows x64
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $env:NSH_VERSION = 'v0.10.1'
+          $env:NSH_VERSION = 'v0.11.0'
           irm https://nsh.dev/install.ps1 | iex
           "$env:LOCALAPPDATA\nsh\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
 
-      - name: Install NSH 0.10.1 on Linux and macOS
+      - name: Install NSH 0.11.0 on Linux and macOS
         if: runner.os != 'Windows'
         shell: bash
         run: |
-          export NSH_VERSION=v0.10.1
+          export NSH_VERSION=v0.11.0
           curl -fsSL https://nsh.dev/install.sh | sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
@@ -117,20 +117,10 @@ jobs:
         run: cargo test --locked
 
       - name: Test playback selection
-        if: runner.os != 'Linux'
-        run: nsh test ui/playback.test.ts --target ${{ matrix.target }}
+        run: nsh test ui/playback.test.ts --target ${{ matrix.target }} --headless
 
-      - name: Test playback selection on Linux
-        if: runner.os == 'Linux'
-        run: xvfb-run -a nsh test ui/playback.test.ts --target linux
-
-      - name: Render app
-        if: runner.os != 'Linux'
-        run: nsh test tests/platform-render.test.tsx --target ${{ matrix.target }}
-
-      - name: Render app on Linux
-        if: runner.os == 'Linux'
-        run: xvfb-run -a nsh test tests/platform-render.test.tsx --target linux
+      - name: Render TSX UI
+        run: nsh test tests/platform-render.test.tsx --target ${{ matrix.target }} --headless
 
       - name: Package Windows app
         if: runner.os == 'Windows'

@@ -213,15 +213,55 @@ test("playback shortcuts work from content and stay available to search typing",
   await app.type("id:song-search", "test");
   await app.keyboard.press("space");
   expect(app.value("id:song-search")).toBe("test ");
+  await app.type("id:song-search", "zz-no-match-998811");
+  await app.waitFor("text:0 results found");
+  expect(app.shows("text:No songs found in this folder")).toBe(false);
   expect(playback().paused).toBe(true);
 });
 
+test("cancelling Browse keeps the library and choosing a folder scans it once", async () => {
+  const scans: string[] = [];
+  const folder = "C:/Music/Selected";
+  let dialogs = 0;
+  const app = await openApp({
+    width: 900,
+    height: 510,
+    platform: "windows",
+    modules: {
+      "nsh/desktop": { "FileDialog.openFolder": () => (++dialogs === 1 ? null : folder) },
+      "zeedle-nsh/native": {
+        "Music.scan": (path: string) => {
+          scans.push(path);
+          return [];
+        },
+      },
+    },
+  });
+  await app.waitUntil(() => scans.length === 1);
+  await app.press("id:nav-3");
+  await app.waitFor("text:Browse…");
+  await app.press("text:Browse…");
+  await app.waitUntil(() => dialogs === 1);
+  expect(scans).toEqual([musicDirectory]);
+  await app.press("text:Browse…");
+  await app.waitFor(`text:${folder}`);
+  expect(scans).toEqual([musicDirectory, folder]);
+});
+
 test("metadata actions open editable and confirmation dialogs", async () => {
+  const choices = ["C:/Art/broken.jpg", "C:/Songs/preview.lrc", null];
   const app = await openApp({
     width: 900,
     height: 510,
     platform: "windows",
     storage: { "zeedle.music-directory": musicDirectory },
+    modules: {
+      "nsh/desktop": { "FileDialog.openFile": () => choices.shift() },
+      "zeedle-nsh/native": {
+        "Music.coverFile": "",
+        "Music.lyricsFile": "[00:01]Preview text",
+      },
+    },
   });
   await app.waitFor("text:一眼万年");
   await app.wait(300);
@@ -229,7 +269,13 @@ test("metadata actions open editable and confirmation dialogs", async () => {
   await app.wait(100);
   await app.chooseMenuItem("Edit metadata…");
   await app.waitFor("text:Edit song metadata");
-  expect(app.texts()).toContain("Edit song metadata");
+  await app.press("text:Select cover image");
+  await app.waitFor("text:Could not read that image file.");
+  await app.press("text:Select LRC file");
+  await app.waitFor("text:preview.lrc");
+  await app.press("text:Select LRC file");
+  await app.waitUntil(() => choices.length === 0);
+  expect(app.texts()).toContain("[00:01]Preview text");
   await app.press("id:edit-cancel");
   await app.wait(250);
   await app.rightClick("text:一眼万年");
@@ -392,7 +438,7 @@ test("lyric seek is retained before playback starts", async () => {
   const songs = await Music.scan(directory);
   const song = songs.find((item) => item.songName === "Deadman");
   if (!song) throw new Error("Deadman seek fixture was not found");
-  const lines = await Music.lyrics(song.songPath);
+  const lines = (await Music.trackDetails(song.songPath)).lyrics;
   const target = lines.find((line) => line.time >= 10);
   if (!target) throw new Error("Deadman seek fixture has no timestamped lyrics");
 
@@ -422,7 +468,7 @@ test("playback keeps the active lyric in the visible list", async () => {
   const songs = await Music.scan(directory);
   const song = songs.find((item) => item.songName === "Love Story");
   if (!song) throw new Error("Love Story fixture was not found");
-  const lyricItems = await Music.lyrics(song.songPath);
+  const lyricItems = (await Music.trackDetails(song.songPath)).lyrics;
   const targetTime = Math.max(
     ...lyricItems.filter((line) => line.time <= 90).map((line) => line.time),
   );
@@ -545,7 +591,7 @@ test("dragging the volume slider changes playback volume when the drag ends", as
   await app.dragAndHold("label:Volume", { x: 0, y: 20 });
   await app.wait(150);
   const during = playback().volume;
-  expect(Math.abs(during - before) < 0.01).toBe(true);
+  expect(during).toBeCloseTo(before, 2);
   await app.drop();
   await app.waitUntil(() => {
     const volume = playback().volume;

@@ -24,6 +24,7 @@ Zeedle is a lightweight desktop music player focused on your local library. This
 - Browse and search local MP3, FLAC, WAV and OGG files.
 - Follow embedded lyrics or adjacent LRC files, and seek by clicking a lyric line.
 - View a live audio spectrum while music plays.
+- Play, pause or stop from system media controls and see the current title, artist and album.
 - Edit song metadata, album art and lyrics from the library.
 - Choose playback order, repeat or shuffle, and use keyboard shortcuts for playback and navigation. Order follows the sorted library and wraps at either end; Repeat keeps the current track on Next; Shuffle avoids immediately picking the current track and lets Previous/Next retrace shuffle history.
 - Close the window to keep Zeedle running in the system tray; show it again, rescan or exit from the tray menu.
@@ -31,7 +32,7 @@ Zeedle is a lightweight desktop music player focused on your local library. This
 
 ## Development setup
 
-Zeedle uses NSH 0.10.1 and Rust for its native audio backend. Bun runs the TypeScript formatter, linter and helper scripts. Install the tools below for your platform, then clone this repository.
+Zeedle uses NSH 0.11.0 and Rust for its native audio backend. Bun runs the TypeScript formatter, linter and helper scripts. Install the tools below for your platform, then clone this repository.
 
 ### Windows
 
@@ -47,7 +48,7 @@ Use Windows 10 version 1809 or later. Install:
 3. The [NSH CLI](https://nsh.dev/docs/installation/), pinned to the version used by this repository's CI:
 
    ```powershell
-   $env:NSH_VERSION = 'v0.10.1'
+   $env:NSH_VERSION = 'v0.11.0'
    irm https://nsh.dev/install.ps1 | iex
    ```
 
@@ -63,7 +64,7 @@ Use Windows 10 version 1809 or later. Install:
 Install Git, Rust via [rustup](https://www.rust-lang.org/tools/install) (the pinned nightly of `rust-toolchain.toml`), and [Bun](https://bun.com/docs/installation). Install the repository's NSH version with the official installer:
 
 ```sh
-export NSH_VERSION=v0.10.1
+export NSH_VERSION=v0.11.0
 curl -fsSL https://nsh.dev/install.sh | sh
 ```
 
@@ -84,7 +85,7 @@ The Git hook checks staged TS/TSX formatting and lint with Bun's built-in tools,
 Check the installed tools and source:
 
 ```sh
-nsh --version # expected: 0.10.1
+nsh --version # expected: 0.11.0
 rustc --version
 bun --version
 nsh check -v
@@ -109,7 +110,7 @@ For an offscreen GUI screenshot on Windows, run the app entry through NSH's test
 @'
 await app.waitFor("id:screen-0");
 await app.screenshot("target/dev-check.png");
-'@ | nsh test App.tsx --target windows
+'@ | nsh test App.tsx --target windows --headless
 ```
 
 This captures the app through the test host and saves the image under the ignored `target/` directory.
@@ -128,7 +129,7 @@ Playback integration tests use songs from the default Music folder, including **
 
 Portable releases currently target Windows x64, Linux x64 and Apple Silicon macOS. The release workflow runs on each native platform, packages the app, captures its library, settings and About pages, and publishes only when all three jobs pass.
 
-Build locally with NSH 0.10.1 and Rust:
+Build locally with NSH 0.11.0 and Rust:
 
 ```sh
 nsh package --target linux
@@ -148,10 +149,10 @@ Push a tag matching the version in `nsh.json` (for example, `v0.3.0`) to build a
 For Windows rendering and startup checks:
 
 ```sh
-nsh test tests/windows-visual.test.tsx --target windows
-nsh test tests/platform-render.test.tsx --target windows
-nsh test tests/platform-render.test.tsx --target linux
-nsh test tests/platform-render.test.tsx --target macos
+nsh test tests/windows-visual.test.tsx --target windows --headless
+nsh test tests/platform-render.test.tsx --target windows --headless
+nsh test tests/platform-render.test.tsx --target linux --headless
+nsh test tests/platform-render.test.tsx --target macos --headless
 powershell -File scripts/check-windows-startup.ps1
 ```
 

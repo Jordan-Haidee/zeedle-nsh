@@ -19,8 +19,7 @@ use rodio::{Decoder, DeviceSinkBuilder, Player, Source};
 enum Command {
     Load(PathBuf, bool),
     Stop,
-    Toggle,
-    SetPaused(bool, mpsc::SyncSender<bool>),
+    SetPaused(bool),
     Seek(f32),
     Volume(f32),
 }
@@ -121,7 +120,7 @@ fn backend() -> &'static Backend {
                                     (None, Ok(_)) => {}
                                 }
                             }
-                            Ok(Command::SetPaused(paused, reply)) => {
+                            Ok(Command::SetPaused(paused)) => {
                                 let actual = if let Some(player) = player.as_ref() {
                                     if paused {
                                         player.pause();
@@ -133,18 +132,6 @@ fn backend() -> &'static Backend {
                                     true
                                 };
                                 thread_state.lock().unwrap().paused = actual;
-                                let _ = reply.send(actual);
-                            }
-                            Ok(Command::Toggle) => {
-                                if let Some(player) = player.as_ref() {
-                                    if !player.empty() {
-                                        if player.is_paused() {
-                                            player.play();
-                                        } else {
-                                            player.pause();
-                                        }
-                                    }
-                                }
                             }
                             Ok(Command::Stop) => {
                                 if let Some(player) = player.as_ref() {
@@ -211,16 +198,8 @@ fn backend() -> &'static Backend {
     })
 }
 
-pub(crate) async fn set_paused(paused: bool) -> bool {
-    let (reply, received) = mpsc::sync_channel(1);
-    if backend()
-        .tx
-        .send(Command::SetPaused(paused, reply))
-        .is_err()
-    {
-        return true;
-    }
-    received.recv().unwrap_or(true)
+pub(crate) fn set_paused(paused: bool) {
+    let _ = backend().tx.send(Command::SetPaused(paused));
 }
 
 pub(crate) fn play(path: String, autoplay: bool) {
@@ -231,9 +210,6 @@ pub(crate) fn play(path: String, autoplay: bool) {
 
 pub(crate) fn stop() {
     let _ = backend().tx.send(Command::Stop);
-}
-pub(crate) fn toggle() {
-    let _ = backend().tx.send(Command::Toggle);
 }
 pub(crate) fn seek(seconds: f32) {
     let _ = backend().tx.send(Command::Seek(seconds));
