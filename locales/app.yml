@@ -510,3 +510,10 @@ _version: 2
   de: "Exit"
   ru: "Exit"
   zh-CN: "退出"
+"No app could open that link.":
+  en: "No app could open that link."
+  zh-CN: "没有应用能打开该链接。"
+  es: "Ninguna aplicación pudo abrir ese enlace."
+  fr: "Aucune application n'a pu ouvrir ce lien."
+  de: "Keine App konnte diesen Link öffnen."
+  ru: "Ни одно приложение не смогло открыть эту ссылку."

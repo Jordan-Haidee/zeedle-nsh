@@ -3,7 +3,6 @@ use std::{
     time::{Duration, Instant},
 };
 
-use base64::{Engine as _, engine::general_purpose::STANDARD};
 use nsh_core::prelude::*;
 
 mod config;
@@ -247,36 +246,9 @@ pub struct Music;
 
 #[module]
 impl Music {
-    /// Whether a URL may be handed to the system browser.
-    pub fn is_browser_url(url: String) -> bool {
-        url.starts_with("https://") || url.starts_with("http://")
-    }
-
-    /// Open an external HTTP URL with the user's default browser.
-    pub fn open_url(url: String) -> String {
-        if !Self::is_browser_url(url.clone()) {
-            return "Only HTTP and HTTPS links can be opened".into();
-        }
-        open::that(url).map_or_else(|error| error.to_string(), |_| String::new())
-    }
-
     /// Queue a transport command. The status signal reports the worker's actual state.
     pub fn set_paused(paused: bool) {
         audio::set_paused(paused);
-    }
-    /// Color the original Lucide SVG before decoding, avoiding native bitmap tint transforms.
-    pub fn transport_icon(name: String, color: String) -> String {
-        let svg = match name.as_str() {
-            "play" => include_str!("../ui/icons/play.svg"),
-            "pause" => include_str!("../ui/icons/pause.svg"),
-            "skipBack" => include_str!("../ui/icons/skip-back.svg"),
-            "skipForward" => include_str!("../ui/icons/skip-forward.svg"),
-            _ => return String::new(),
-        };
-        format!(
-            "data:image/svg+xml;base64,{}",
-            STANDARD.encode(svg.replace("currentColor", &color))
-        )
     }
     /// Scan one directory for supported music files and read their Lofty tags.
     pub async fn scan(directory: String) -> Vec<SongInfo> {

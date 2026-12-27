@@ -5,6 +5,7 @@ import {
   Image,
   LayoutAnimation,
   MediaSession,
+  openUrl,
   resource,
   List,
   Scroll,
@@ -17,6 +18,7 @@ import {
   signal,
   token,
   type InputRef,
+  type JSX,
   type ListRef,
   type PressEvent,
   type ViewRef,
@@ -146,8 +148,12 @@ function AppWindow() {
   }
   win.on("closePress", handleWindowClose);
   async function openExternalUrl(url: string) {
-    const error = await Music.openUrl(url);
-    if (error) pageError.set(error);
+    try {
+      const { opened } = await openUrl(url);
+      if (!opened) pageError.set(t("No app could open that link."));
+    } catch (error) {
+      pageError.set(String(error));
+    }
   }
 
   const displayedSongs = computed(() => {
@@ -586,6 +592,8 @@ function AppWindow() {
   const dangerTextColor = () => token("danger-text");
   const shadowColor = () => token("shadow");
 
+  // The font family comes from the `Text` component, which sets it for every
+  // text; repeating it here would only restate the same value.
   const textStyle = (
     size = 14,
     color = textColor(),
@@ -594,7 +602,6 @@ function AppWindow() {
     fontSize: size,
     color,
     fontWeight: weight,
-    fontFamily: appFontFamily,
   });
 
   const controlStyle = (size = 36, radius = 9) => ({
@@ -641,6 +648,28 @@ function AppWindow() {
       </View>
     );
   }
+
+  type SongColumn = {
+    field: SortField;
+    label: TranslationKey;
+    text: (song: SongInfo) => string;
+    /** One-line ellipsis with full width (every column but Duration). */
+    truncate?: boolean;
+    /** Semibold while the song plays (Title only). */
+    strong?: boolean;
+  };
+
+  const songColumns: SongColumn[] = [
+    {
+      field: "songName",
+      label: "Title",
+      text: (song) => song.songName,
+      truncate: true,
+      strong: true,
+    },
+    { field: "singer", label: "Artist", text: (song) => song.singer, truncate: true },
+    { field: "durationSecs", label: "Duration", text: (song) => song.duration },
+  ];
 
   function SongRows(props: { items: SongInfo[]; gallery?: boolean }) {
     return (
@@ -695,44 +724,24 @@ function AppWindow() {
               class="h-7.5 flex-row items-center justify-between"
               classList={{ "bg-hover": isPlaying(), "hover:bg-song-hover": !isPlaying() }}
             >
-              <View class="w-[33%] justify-center">
-                <Text
-                  numberOfLines={1}
-                  style={{
-                    ...textStyle(
-                      14,
-                      isPlaying() ? accentColor() : textColor(),
-                      isPlaying() ? "600" : "400",
-                    ),
-                    width: "100%",
-                    marginLeft: "40%",
-                  }}
-                >
-                  {item().songName}
-                </Text>
-              </View>
-              <View class="w-[33%] justify-center">
-                <Text
-                  numberOfLines={1}
-                  style={{
-                    ...textStyle(14, isPlaying() ? accentColor() : textColor()),
-                    width: "100%",
-                    marginLeft: "40%",
-                  }}
-                >
-                  {item().singer}
-                </Text>
-              </View>
-              <View class="w-[33%] justify-center">
-                <Text
-                  style={{
-                    ...textStyle(14, isPlaying() ? accentColor() : textColor()),
-                    marginLeft: "40%",
-                  }}
-                >
-                  {item().duration}
-                </Text>
-              </View>
+              {songColumns.map((column) => (
+                <View class="w-[33%] justify-center">
+                  <Text
+                    numberOfLines={column.truncate ? 1 : undefined}
+                    style={{
+                      ...textStyle(
+                        14,
+                        isPlaying() ? accentColor() : textColor(),
+                        column.strong && isPlaying() ? "600" : "400",
+                      ),
+                      ...(column.truncate ? { width: "100%" } : {}),
+                      marginLeft: "40%",
+                    }}
+                  >
+                    {column.text(item())}
+                  </Text>
+                </View>
+              ))}
             </View>
           );
         }}
@@ -744,65 +753,29 @@ function AppWindow() {
     return (
       <View testID="screen-0" class="flex-1 min-h-0">
         <View class="h-7.5 flex-row items-center justify-between">
-          <View
-            onPress={() => {
-              if (sortField() === "songName") ascending.set(!ascending());
-              else {
-                sortField.set("songName");
-                ascending.set(true);
-              }
-            }}
-            class="w-[33%] h-full flex-row items-center gap-1.25 hover:bg-hover"
-          >
-            <Text style={{ ...textStyle(14, mutedColor()), marginLeft: "40%" }}>{t("Title")}</Text>
-            {sortField() === "songName" ? (
-              <LucideIcon
-                name={ascending() ? "arrowUp" : "arrowDown"}
-                size={12}
-                color={mutedColor()}
-              />
-            ) : null}
-          </View>
-          <View
-            onPress={() => {
-              if (sortField() === "singer") ascending.set(!ascending());
-              else {
-                sortField.set("singer");
-                ascending.set(true);
-              }
-            }}
-            class="w-[33%] h-full flex-row items-center gap-1.25 hover:bg-hover"
-          >
-            <Text style={{ ...textStyle(14, mutedColor()), marginLeft: "40%" }}>{t("Artist")}</Text>
-            {sortField() === "singer" ? (
-              <LucideIcon
-                name={ascending() ? "arrowUp" : "arrowDown"}
-                size={12}
-                color={mutedColor()}
-              />
-            ) : null}
-          </View>
-          <View
-            onPress={() => {
-              if (sortField() === "durationSecs") ascending.set(!ascending());
-              else {
-                sortField.set("durationSecs");
-                ascending.set(true);
-              }
-            }}
-            class="w-[33%] h-full flex-row items-center gap-1.25 hover:bg-hover"
-          >
-            <Text style={{ ...textStyle(14, mutedColor()), marginLeft: "40%" }}>
-              {t("Duration")}
-            </Text>
-            {sortField() === "durationSecs" ? (
-              <LucideIcon
-                name={ascending() ? "arrowUp" : "arrowDown"}
-                size={12}
-                color={mutedColor()}
-              />
-            ) : null}
-          </View>
+          {songColumns.map((column) => (
+            <View
+              onPress={() => {
+                if (sortField() === column.field) ascending.set(!ascending());
+                else {
+                  sortField.set(column.field);
+                  ascending.set(true);
+                }
+              }}
+              class="w-[33%] h-full flex-row items-center gap-1.25 hover:bg-hover"
+            >
+              <Text style={{ ...textStyle(14, mutedColor()), marginLeft: "40%" }}>
+                {t(column.label)}
+              </Text>
+              {sortField() === column.field ? (
+                <LucideIcon
+                  name={ascending() ? "arrowUp" : "arrowDown"}
+                  size={12}
+                  color={mutedColor()}
+                />
+              ) : null}
+            </View>
+          ))}
         </View>
         <SongRows items={displayedSongs()} gallery />
       </View>
@@ -995,6 +968,15 @@ function AppWindow() {
       />
     );
 
+    const checkRow = (checked: boolean, label: string, onToggle: () => void) => (
+      <View class="flex-row items-center gap-2.5">
+        {checkbox(checked, label, onToggle)}
+        <Text onPress={onToggle} style={textStyle(14, textColor())}>
+          {label}
+        </Text>
+      </View>
+    );
+
     return (
       <View testID="screen-3" class="flex-1 min-h-0">
         <Scroll
@@ -1022,37 +1004,19 @@ function AppWindow() {
                 </View>
               </View>
             </View>
-            <View class="flex-row items-center gap-2.5">
-              {checkbox(showSpectrum(), t("Spectrum display"), changeSpectrum)}
-              <Text onPress={changeSpectrum} style={textStyle(14, textColor())}>
-                {t("Spectrum display")}
-              </Text>
-            </View>
+            {checkRow(showSpectrum(), t("Spectrum display"), changeSpectrum)}
           </View>
           <View class={cardClass}>
             <Text style={textStyle(12, mutedColor(), "600")}>{t("Window")}</Text>
             <View class="h-px bg-divider" />
-            <View class="flex-row items-center gap-2.5">
-              {checkbox(closeToTray(), t("Keep in system tray when closing"), () =>
-                closeToTray.set(!closeToTray()),
-              )}
-              <Text
-                onPress={() => closeToTray.set(!closeToTray())}
-                style={textStyle(14, textColor())}
-              >
-                {t("Keep in system tray when closing")}
-              </Text>
-            </View>
+            {checkRow(closeToTray(), t("Keep in system tray when closing"), () =>
+              closeToTray.set(!closeToTray()),
+            )}
           </View>
           <View class={cardClass}>
             <Text style={textStyle(12, mutedColor(), "600")}>{t("Appearance")}</Text>
             <View class="h-px bg-divider" />
-            <View class="flex-row items-center gap-2.5">
-              {checkbox(followSystem(), t("Follow system theme"), changeFollowSystem)}
-              <Text onPress={changeFollowSystem} style={textStyle(14, textColor())}>
-                {t("Follow system theme")}
-              </Text>
-            </View>
+            {checkRow(followSystem(), t("Follow system theme"), changeFollowSystem)}
             <View class="gap-1.5">
               <Text style={textStyle(13, secondaryColor())}>{t("Language")}</Text>
               <View class="flex-row gap-2">
@@ -1098,6 +1062,19 @@ function AppWindow() {
   }
 
   function AboutPage() {
+    const aboutLink = (label: string, href: string, testID?: string) => (
+      <View
+        testID={testID}
+        role="link"
+        accessibilityLabel={label}
+        onPress={() => void openExternalUrl(href)}
+      >
+        <Text style={{ ...textStyle(14, accentColor()), textDecorationLine: "underline" }}>
+          {label}
+        </Text>
+      </View>
+    );
+
     return (
       <View testID="screen-4" class="flex-1 items-center justify-center gap-2.5">
         <Image src={cover} style={{ width: 120, height: 120 }} />
@@ -1108,40 +1085,15 @@ function AppWindow() {
           style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4 }}
         >
           <Text style={textStyle(14, textColor())}>{t("Built by")}</Text>
-          <View
-            role="link"
-            accessibilityLabel="Rodio"
-            onPress={() => void openExternalUrl("https://github.com/RustAudio/rodio")}
-          >
-            <Text style={{ ...textStyle(14, accentColor()), textDecorationLine: "underline" }}>
-              Rodio
-            </Text>
-          </View>
+          {aboutLink("Rodio", "https://github.com/RustAudio/rodio")}
           <Text style={textStyle(14, textColor())}>{t("and")}</Text>
-          <View
-            testID="about-nsh-link"
-            role="link"
-            accessibilityLabel="NSH"
-            onPress={() => void openExternalUrl("https://nsh.dev")}
-          >
-            <Text style={{ ...textStyle(14, accentColor()), textDecorationLine: "underline" }}>
-              NSH
-            </Text>
-          </View>
+          {aboutLink("NSH", "https://nsh.dev", "about-nsh-link")}
         </View>
         <Text numberOfLines={2} style={{ ...textStyle(14, textColor()), textAlign: "center" }}>
           {t("Author:")} Jordan Haidee{"\n"}
           {t("Version:")} {appInfo().version ?? ""}
         </Text>
-        <View
-          role="link"
-          accessibilityLabel="Github"
-          onPress={() => void openExternalUrl("https://github.com/Jordan-Haidee/Zeedle")}
-        >
-          <Text style={{ ...textStyle(14, accentColor()), textDecorationLine: "underline" }}>
-            Github
-          </Text>
-        </View>
+        {aboutLink("Github", "https://github.com/Jordan-Haidee/Zeedle")}
       </View>
     );
   }
@@ -1277,6 +1229,43 @@ function AppWindow() {
       </View>
     );
   }
+
+  const editField = (
+    label: string,
+    testID: string,
+    value: string,
+    onChange: (value: string) => void,
+    flexible = false,
+  ) => (
+    <View style={flexible ? { flex: 1, gap: 4 } : { gap: 4 }}>
+      <Text style={textStyle(14, secondaryColor())}>{label}</Text>
+      <Input
+        autoCorrect={false}
+        testID={testID}
+        value={value}
+        onChange={({ value: next }) => onChange(next)}
+        class="h-8 rounded border border-border bg-raised px-2.5 text-sm text-foreground"
+      />
+    </View>
+  );
+
+  const attachmentPanel = (props: {
+    title: string;
+    className: string;
+    preview: JSX.Element;
+    actionLabel: string;
+    hint: string;
+    onPress: () => void;
+  }) => (
+    <View class={props.className}>
+      <Text style={textStyle(14, textColor(), "600")}>{props.title}</Text>
+      {props.preview}
+      <View onPress={props.onPress} class="h-8 items-center justify-center rounded bg-raised">
+        <Text style={textStyle(13, textColor())}>{props.actionLabel}</Text>
+      </View>
+      <Text style={textStyle(11, mutedColor())}>{props.hint}</Text>
+    </View>
+  );
 
   return (
     <View class="min-h-125 min-w-212.5 flex-1 flex-col overflow-hidden border border-border bg-page">
@@ -1432,82 +1421,63 @@ function AppWindow() {
         <View class="absolute inset-0 z-20 items-center justify-center p-2.5">
           <View class="h-112.5 w-130 max-h-[96%] max-w-[96%] gap-[7.5px] rounded-lg border border-border bg-page px-4 pt-3.5 pb-4">
             <Text style={textStyle(18, textColor(), "600")}>{t("Edit song metadata")}</Text>
-            <View style={{ gap: 4 }}>
-              <Text style={textStyle(14, secondaryColor())}>{t("Song title")}</Text>
-              <Input
-                autoCorrect={false}
-                testID="edit-title"
-                value={editTitle()}
-                onChange={({ value }) => editTitle.set(value)}
-                class="h-8 rounded border border-border bg-raised px-2.5 text-sm text-foreground"
-              />
-            </View>
+            {editField(t("Song title"), "edit-title", editTitle(), (value) => editTitle.set(value))}
             <View style={{ flexDirection: "row", gap: 12 }}>
-              <View style={{ flex: 1, gap: 4 }}>
-                <Text style={textStyle(14, secondaryColor())}>{t("Artist")}</Text>
-                <Input
-                  autoCorrect={false}
-                  testID="edit-artist"
-                  value={editArtist()}
-                  onChange={({ value }) => editArtist.set(value)}
-                  class="h-8 rounded border border-border bg-raised px-2.5 text-sm text-foreground"
-                />
-              </View>
-              <View style={{ flex: 1, gap: 4 }}>
-                <Text style={textStyle(14, secondaryColor())}>{t("Album")}</Text>
-                <Input
-                  autoCorrect={false}
-                  testID="edit-album"
-                  value={editAlbum()}
-                  onChange={({ value }) => editAlbum.set(value)}
-                  class="h-8 rounded border border-border bg-raised px-2.5 text-sm text-foreground"
-                />
-              </View>
+              {editField(
+                t("Artist"),
+                "edit-artist",
+                editArtist(),
+                (value) => editArtist.set(value),
+                true,
+              )}
+              {editField(
+                t("Album"),
+                "edit-album",
+                editAlbum(),
+                (value) => editAlbum.set(value),
+                true,
+              )}
             </View>
             <View
               style={{ height: 200, minHeight: 200, marginTop: -1, flexDirection: "row", gap: 10 }}
             >
-              <View class="min-w-0 flex-1 gap-1.5 rounded-lg border border-border bg-panel pt-2 pb-2.5 pl-2 pr-2.5">
-                <Text style={textStyle(14, textColor(), "600")}>{t("Album cover")}</Text>
-                <View class="-mt-px min-h-0 flex-row items-start">
-                  <Image src={editCoverPreview()} class="size-25" />
-                </View>
-                <View
-                  onPress={() => void chooseAttachment("cover")}
-                  class="h-8 items-center justify-center rounded bg-raised"
-                >
-                  <Text style={textStyle(13, textColor())}>{t("Select cover image")}</Text>
-                </View>
-                <Text style={textStyle(11, mutedColor())}>
-                  {editCoverPath()
-                    ? editCoverPath().split(/[\\/]/).pop()
-                    : t("Existing cover will be kept")}
-                </Text>
-              </View>
-              <View class="min-w-0 flex-1 gap-1.5 rounded-lg border border-border bg-panel px-2.5 pt-2 pb-2.5">
-                <Text style={textStyle(14, textColor(), "600")}>{t("Lyrics")}</Text>
-                <Scroll fadingEdgeLength={12} class="-mt-px h-25 min-h-25 rounded bg-raised p-2">
-                  {(editLyricsPreview() || t("No embedded lyrics")).split(/\r?\n/).map((line) => (
-                    <Text
-                      numberOfLines={1}
-                      style={{ ...textStyle(11, textColor()), lineHeight: 13 }}
-                    >
-                      {line}
-                    </Text>
-                  ))}
-                </Scroll>
-                <View
-                  onPress={() => void chooseAttachment("lyrics")}
-                  class="h-8 items-center justify-center rounded bg-raised"
-                >
-                  <Text style={textStyle(13, textColor())}>{t("Select LRC file")}</Text>
-                </View>
-                <Text style={textStyle(11, mutedColor())}>
-                  {editLyricsPath()
-                    ? editLyricsPath().split(/[\\/]/).pop()
-                    : t("Existing lyrics will be kept")}
-                </Text>
-              </View>
+              {attachmentPanel({
+                title: t("Album cover"),
+                className:
+                  "min-w-0 flex-1 gap-1.5 rounded-lg border border-border bg-panel pt-2 pb-2.5 pl-2 pr-2.5",
+                preview: (
+                  <View class="-mt-px min-h-0 flex-row items-start">
+                    <Image src={editCoverPreview()} class="size-25" />
+                  </View>
+                ),
+                actionLabel: t("Select cover image"),
+                hint: editCoverPath()
+                  ? (editCoverPath().split(/[\\/]/).pop() ?? "")
+                  : t("Existing cover will be kept"),
+                onPress: () => void chooseAttachment("cover"),
+              })}
+              {attachmentPanel({
+                title: t("Lyrics"),
+                className:
+                  "min-w-0 flex-1 gap-1.5 rounded-lg border border-border bg-panel px-2.5 pt-2 pb-2.5",
+                preview: (
+                  <Scroll fadingEdgeLength={12} class="-mt-px h-25 min-h-25 rounded bg-raised p-2">
+                    {(editLyricsPreview() || t("No embedded lyrics")).split(/\r?\n/).map((line) => (
+                      <Text
+                        numberOfLines={1}
+                        style={{ ...textStyle(11, textColor()), lineHeight: 13 }}
+                      >
+                        {line}
+                      </Text>
+                    ))}
+                  </Scroll>
+                ),
+                actionLabel: t("Select LRC file"),
+                hint: editLyricsPath()
+                  ? (editLyricsPath().split(/[\\/]/).pop() ?? "")
+                  : t("Existing lyrics will be kept"),
+                onPress: () => void chooseAttachment("lyrics"),
+              })}
             </View>
             {editError() ? <Text style={textStyle(11, dangerColor())}>{editError()}</Text> : null}
             <View class="flex-1" />

@@ -1,7 +1,6 @@
-import { Image, View, signal, token } from "nsh";
+import { View, signal, token } from "nsh";
 import type { Signal } from "nsh";
 import { Slider } from "nsh/base";
-import { Music } from "zeedle-nsh/native";
 import { LucideIcon, type LucideName } from "../icons";
 
 type TransportButtonProps = {
@@ -19,7 +18,7 @@ function TransportIcon(props: { name: LucideName; color: string; visible?: boole
       class="pointer-events-none absolute left-1.25 top-1.25 size-6.5 items-center justify-center"
       style={{ opacity: props.visible === false ? 0 : 1 }}
     >
-      <Image src={Music.transportIcon(props.name, props.color)} class="size-6.5 object-contain" />
+      <LucideIcon name={props.name} size={26} color={props.color} />
     </View>
   );
 }

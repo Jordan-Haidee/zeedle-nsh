@@ -70,17 +70,33 @@ test("one pause click stays paused across playback state polls", async () => {
   }
 });
 
-test("About links are accepted by the native browser opener only over HTTP", () => {
-  expect(Music.isBrowserUrl("https://nsh.dev")).toBe(true);
-  expect(Music.isBrowserUrl("http://example.com")).toBe(true);
-  expect(Music.isBrowserUrl("file:///C:/secret.txt")).toBe(false);
-  expect(Music.isBrowserUrl("javascript:alert(1)")).toBe(false);
+test("the About page NSH link opens in the browser", async () => {
+  const app = await openApp({
+    width: 900,
+    height: 510,
+    platform: "windows",
+    colorScheme: "dark",
+    storage: { "zeedle.light-theme": "false" },
+  });
+  await app.press("id:nav-4");
+  await app.waitFor("id:about-nsh-link");
+  await app.press("id:about-nsh-link");
+  expect(app.openedUrls()).toContain("https://nsh.dev");
 });
 
-test("native browser opener rejects unsafe schemes without launching", async () => {
-  expect(await Music.openUrl("javascript:alert(1)")).toBe(
-    "Only HTTP and HTTPS links can be opened",
-  );
+test("a link no app can open shows an error instead of failing silently", async () => {
+  const app = await openApp({
+    width: 900,
+    height: 510,
+    platform: "windows",
+    colorScheme: "dark",
+    storage: { "zeedle.light-theme": "false" },
+  });
+  await app.press("id:nav-4");
+  await app.waitFor("id:about-nsh-link");
+  await app.failOpenUrls("https://nsh.dev");
+  await app.press("id:about-nsh-link");
+  await app.waitFor("text:No app could open that link.");
 });
 
 test("tray actions restore the window, rescan songs, and expose exit", () => {

@@ -179,21 +179,7 @@ fn cover_data_url(tagged: &lofty::file::TaggedFile) -> String {
     else {
         return String::new();
     };
-    let bytes = picture.data();
-    let Ok(image) = image::load_from_memory(bytes) else {
-        return String::new();
-    };
-    let mut encoded = Cursor::new(Vec::new());
-    if image
-        .write_to(&mut encoded, image::ImageFormat::Png)
-        .is_err()
-    {
-        return String::new();
-    }
-    format!(
-        "data:image/png;base64,{}",
-        STANDARD.encode(encoded.into_inner())
-    )
+    image_data_url(picture.data()).unwrap_or_default()
 }
 
 pub(crate) fn editor_metadata(path: &Path) -> EditorMetadata {
